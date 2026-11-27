@@ -9,3 +9,4 @@ AGMT MAIL STUDIO — MVP 1.0
 7. Segredos e IDs de tabela/planilha não foram preenchidos. São configurações obrigatórias, não dados que podemos adivinhar.
 8. Resultados: 15 testes de núcleo e sintaxe passaram. Integração Flask/n8n/SMTP/Docker não executada neste ambiente.
 9. Identidade visual conceitual AGMT: carvão, verde-lima e fundo claro; não é aplicação de um brandbook oficial.
+10. Teste
