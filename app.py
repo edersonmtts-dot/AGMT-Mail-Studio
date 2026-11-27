@@ -69,7 +69,8 @@ def render(c,r,test=False):
  for k,v in vals.items():body=body.replace('{{'+k+'}}',escape(str(v),quote=True))
  require(not re.search(r'{{\s*[^}]+}}',body),'Variavel desconhecida no HTML')
  foot='<div style="text-align:center;font:12px Arial;color:#777;padding:24px">AGMT · <a href="'+escape(url,quote=True)+'">Cancelar inscricao</a></div>'
- body=body.replace('</body>',foot+'</body>') if '</body>' in body else body+foot
+ if '{{descadastro}}' not in c['html']:
+  body=body.replace('</body>',foot+'</body>') if '</body>' in body else body+foot
  return body,url
 
 def smtp_send(c,r,to=None,test=False):
