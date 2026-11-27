@@ -1,0 +1,2 @@
+ContatoID,Nome,Email,Empresa,Cargo,Tag,Origem,PermissaoMarketing,EvidenciaPermissao,Ativo,Observacoes
+AGMT-000001,Contato de exemplo,substitua@example.com,Empresa exemplo,Diretor,"prospect, automacao",Cadastro de exemplo,NAO,,NAO,Exemplo desativado: substitua por contato real autorizado

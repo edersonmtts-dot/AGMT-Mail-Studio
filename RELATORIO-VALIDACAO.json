@@ -1,0 +1,18 @@
+{
+  "executed": {
+    "python_ast": "pass",
+    "workflow_json": "parse pass",
+    "core_unit_tests": 15,
+    "core_unit_result": "pass",
+    "javascript_syntax": "pass"
+  },
+  "not_executed": [
+    "Flask integration suite: Flask unavailable in generation environment",
+    "n8n workflow import/execution",
+    "Google Sheets OAuth and daily sync",
+    "real SMTP delivery",
+    "Docker build",
+    "browser rendering and accessibility review"
+  ],
+  "notice": "No end-to-end production certification. Configure, run integration tests and checklist before real recipients."
+}

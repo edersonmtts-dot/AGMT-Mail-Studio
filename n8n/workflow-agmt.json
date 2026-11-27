@@ -1,0 +1,493 @@
+{
+  "name": "AGMT — Mail Studio | Data Table + Sheets + Cron individual",
+  "nodes": [
+    {
+      "id": "2043b05f-4c10-4d2a-ae27-c135421ba3dc",
+      "name": "Entrada list",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agmt-bridge/list",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "c329c5ff-6da7-44cf-b7c1-a428c56d0c7a"
+    },
+    {
+      "id": "06a72a9c-f4b5-467b-80a1-108d811e5119",
+      "name": "Data Table list",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        490,
+        0
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "get",
+        "dataTableId": {
+          "__rl": true,
+          "value": "SUBSTITUIR_ID_TABELA",
+          "mode": "id"
+        },
+        "returnAll": true
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "b6877659-7334-4fda-be1f-37da5b6702c8",
+      "name": "Resposta list",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        740,
+        0
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $input.all().map(item => item.json) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "adfa808f-31b3-498b-a47d-c544547e4298",
+      "name": "Entrada insert",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        280
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agmt-bridge/insert",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "9b37609a-add3-4989-80a7-115bf85477e2"
+    },
+    {
+      "id": "749b5635-7472-46b2-901f-33c79176605c",
+      "name": "Preparar insert",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        280
+      ],
+      "parameters": {
+        "jsCode": "const d = $json.body?.data; if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('data invalido'); const allowed = [\"ContatoID\", \"Nome\", \"Email\", \"Empresa\", \"Cargo\", \"Tag\", \"Origem\", \"PermissaoMarketing\", \"EvidenciaPermissao\", \"Ativo\", \"Observacoes\", \"StatusEmail\", \"CampanhaAtual\", \"StatusEnvio\", \"UltimoEnvioEm\", \"UltimaSincronizacaoEm\", \"UltimoErro\"]; const clean = {}; for (const [k,v] of Object.entries(d)) { if (!allowed.includes(k)) throw new Error('Coluna nao autorizada: '+k); clean[k]=String(v ?? ''); } return [{json:clean}];"
+      }
+    },
+    {
+      "id": "e81a554a-9745-4348-b605-127f1ea2fc8c",
+      "name": "Data Table insert",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        490,
+        280
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "insert",
+        "dataTableId": {
+          "__rl": true,
+          "value": "SUBSTITUIR_ID_TABELA",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "29ae536e-433b-401e-91b9-399c38fb741c",
+      "name": "Resposta insert",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        740,
+        280
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $input.all().map(item => item.json) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "5cf7b06d-a1a6-4b7f-ac46-f1be7709b6f3",
+      "name": "Entrada update",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        0,
+        560
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "agmt-bridge/update",
+        "authentication": "headerAuth",
+        "responseMode": "responseNode",
+        "options": {}
+      },
+      "webhookId": "22fbc415-cceb-4a18-ad92-840bdaf51802"
+    },
+    {
+      "id": "af464ee9-9294-4d00-b9ae-4795da041f19",
+      "name": "Preparar update",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        240,
+        560
+      ],
+      "parameters": {
+        "jsCode": "const d = $json.body?.data; if (!d || typeof d !== 'object' || Array.isArray(d)) throw new Error('data invalido'); const allowed = [\"ContatoID\", \"Nome\", \"Email\", \"Empresa\", \"Cargo\", \"Tag\", \"Origem\", \"PermissaoMarketing\", \"EvidenciaPermissao\", \"Ativo\", \"Observacoes\", \"StatusEmail\", \"CampanhaAtual\", \"StatusEnvio\", \"UltimoEnvioEm\", \"UltimaSincronizacaoEm\", \"UltimoErro\"]; const clean = {}; for (const [k,v] of Object.entries(d)) { if (!allowed.includes(k)) throw new Error('Coluna nao autorizada: '+k); clean[k]=String(v ?? ''); } return [{json:clean}];"
+      }
+    },
+    {
+      "id": "d8869d65-5eb0-40e2-b9dd-d2193b28b44b",
+      "name": "Data Table update",
+      "type": "n8n-nodes-base.dataTable",
+      "typeVersion": 1,
+      "position": [
+        490,
+        560
+      ],
+      "parameters": {
+        "resource": "row",
+        "operation": "update",
+        "dataTableId": {
+          "__rl": true,
+          "value": "SUBSTITUIR_ID_TABELA",
+          "mode": "id"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": true
+        },
+        "matchType": "allConditions",
+        "filters": {
+          "conditions": [
+            {
+              "keyName": "id",
+              "condition": "eq",
+              "keyValue": "={{ $('Entrada update').first().json.body.row_id }}"
+            }
+          ]
+        }
+      },
+      "alwaysOutputData": true
+    },
+    {
+      "id": "4039bfe3-64bf-43ba-bdfb-01967a7a5c02",
+      "name": "Resposta update",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [
+        740,
+        560
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ $input.all().map(item => item.json) }}",
+        "options": {}
+      }
+    },
+    {
+      "id": "78ac5d1e-714a-4bb4-8c9c-1b8fab2db503",
+      "name": "Cron envio individual",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        950
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "minutes",
+              "minutesInterval": 1
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "e9e5152f-37f1-45a2-85b5-10c39561e92e",
+      "name": "Executar um envio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        300,
+        950
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://mail.SEUDOMINIO.com.br/internal/tick",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "options": {
+          "timeout": 600000
+        }
+      }
+    },
+    {
+      "id": "33a175f4-44a1-4808-9d00-8ce97297edfb",
+      "name": "Cron sync diario 07h",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        0,
+        1200
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 0 7 * * *"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "1649888e-7b92-41bc-955c-b01e4f2f98c3",
+      "name": "Ler Google Sheets",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.5,
+      "position": [
+        250,
+        1200
+      ],
+      "parameters": {
+        "documentId": {
+          "__rl": true,
+          "value": "SUBSTITUIR_ID_PLANILHA",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Contatos",
+          "mode": "name"
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "ebe8ee30-c793-49cd-aab4-50d016f64857",
+      "name": "Agrupar linhas para sync",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        500,
+        1200
+      ],
+      "parameters": {
+        "jsCode": "return [{json:{rows:$input.all().map(item=>item.json)}}];"
+      }
+    },
+    {
+      "id": "2d43b237-2cff-48ff-b5ac-0da97ad3bcf9",
+      "name": "Sincronizar contatos",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        750,
+        1200
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://mail.SEUDOMINIO.com.br/internal/sync",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpHeaderAuth",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ $json }}",
+        "options": {
+          "timeout": 600000
+        }
+      }
+    },
+    {
+      "id": "9b309543-4b00-4b0e-8215-42eb2b55a436",
+      "name": "LEIA ANTES DE ATIVAR",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1030,
+        0
+      ],
+      "parameters": {
+        "content": "## AGMT Mail Studio — configuração obrigatória\n1. Criar uma única Data Table com as colunas do CSV (String).\n2. Selecionar essa tabela nos três nodes Data Table. Conferir filtro id no update.\n3. Selecionar a mesma credencial Header Auth X-AGMT-Bridge nos três Webhooks.\n4. Selecionar credencial Header Auth X-AGMT-Internal nos dois HTTP Requests.\n5. Configurar URLs do backend, Google Sheets e credencial Google.\n6. Fuso America/Sao_Paulo. Publicar para usar URLs /webhook/.\n7. Testar list, insert e update antes de importar a base real. Não ativar envio com adaptador não validado.\n\nSMTP ocorre no backend Python (trava transacional por arquivo). O n8n agenda e mantém a Data Table. Um tick envia no máximo 1 contato. Nenhum envio sem autorização manual na interface.",
+        "height": 570,
+        "width": 620
+      }
+    }
+  ],
+  "connections": {
+    "Entrada list": {
+      "main": [
+        [
+          {
+            "node": "Data Table list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Table list": {
+      "main": [
+        [
+          {
+            "node": "Resposta list",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada insert": {
+      "main": [
+        [
+          {
+            "node": "Preparar insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar insert": {
+      "main": [
+        [
+          {
+            "node": "Data Table insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Table insert": {
+      "main": [
+        [
+          {
+            "node": "Resposta insert",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Entrada update": {
+      "main": [
+        [
+          {
+            "node": "Preparar update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar update": {
+      "main": [
+        [
+          {
+            "node": "Data Table update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Data Table update": {
+      "main": [
+        [
+          {
+            "node": "Resposta update",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron envio individual": {
+      "main": [
+        [
+          {
+            "node": "Executar um envio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cron sync diario 07h": {
+      "main": [
+        [
+          {
+            "node": "Ler Google Sheets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ler Google Sheets": {
+      "main": [
+        [
+          {
+            "node": "Agrupar linhas para sync",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Agrupar linhas para sync": {
+      "main": [
+        [
+          {
+            "node": "Sincronizar contatos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "America/Sao_Paulo",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "all",
+    "executionTimeout": 600
+  },
+  "active": false,
+  "pinData": {},
+  "versionId": "9252951c-c83c-4f67-bac5-146f7bd14ab1"
+}

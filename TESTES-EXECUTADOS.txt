@@ -1,0 +1,26 @@
+test_bad_email (__main__.CoreTests.test_bad_email) ... ok
+test_escape (__main__.CoreTests.test_escape) ... ok
+test_event_handler (__main__.CoreTests.test_event_handler) ... ok
+test_exact_tag (__main__.CoreTests.test_exact_tag) ... ok
+test_exclude (__main__.CoreTests.test_exclude) ... ok
+test_inactive (__main__.CoreTests.test_inactive) ... ok
+test_normalize (__main__.CoreTests.test_normalize) ... ok
+test_permission (__main__.CoreTests.test_permission) ... ok
+test_script (__main__.CoreTests.test_script) ... ok
+test_select (__main__.CoreTests.test_select) ... ok
+test_subject_injection (__main__.CoreTests.test_subject_injection) ... ok
+test_token_stable (__main__.CoreTests.test_token_stable) ... ok
+test_unknown_var (__main__.CoreTests.test_unknown_var) ... ok
+test_unsubscribed (__main__.CoreTests.test_unsubscribed) ... ok
+test_valid (__main__.CoreTests.test_valid) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 0.001s
+
+OK
+
+Python AST: OK
+JavaScript node --check: OK
+Workflow JSON e referências de conexões: OK
+
+Não executados: testes Flask/integrados, Docker, n8n real, Google OAuth/Sheets e SMTP real.

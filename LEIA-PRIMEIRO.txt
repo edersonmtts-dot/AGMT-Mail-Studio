@@ -1,0 +1,11 @@
+AGMT MAIL STUDIO — MVP 1.0
+
+1. Comece por MANUAL.md ou pelo manual em PDF.
+2. Esta entrega não foi instalada na sua infraestrutura. Não há garantia 100% sem homologação.
+3. SMTP é executado no backend Python. n8n agenda, sincroniza e acessa a única Data Table.
+4. Uma campanha ativa por vez; envio manualmente autorizado; até um destinatário por cron.
+5. Nunca use a base real antes de validar o adapter list/insert/update e o checklist.
+6. Incluídos: HTML/CSS/JS único, backend, Docker, .env.example, workflow, modelos, testes e documentação.
+7. Segredos e IDs de tabela/planilha não foram preenchidos. São configurações obrigatórias, não dados que podemos adivinhar.
+8. Resultados: 15 testes de núcleo e sintaxe passaram. Integração Flask/n8n/SMTP/Docker não executada neste ambiente.
+9. Identidade visual conceitual AGMT: carvão, verde-lima e fundo claro; não é aplicação de um brandbook oficial.

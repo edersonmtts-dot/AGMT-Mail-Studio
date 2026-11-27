@@ -1,0 +1,13 @@
+services:
+  agmt-mail:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    ports:
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - agmt_mail_data:/data
+    security_opt:
+      - no-new-privileges:true
+volumes:
+  agmt_mail_data:

@@ -1,0 +1,21 @@
+{
+  ".env.example": "427e8b7df2dbcc0a203ee4d4501b800bf2529de601c5f710c854e395ce750a41",
+  "data-table-colunas.csv": "ed5a2c6e22a4f37f951214b0409b3609622c787d4e17c63ef5174c75beded2d1",
+  ".dockerignore": "1c69089fa2b77a763cf43f56cbf2865c9b89023e0541214a843e2524cbdc7c95",
+  "MANUAL.md": "769f2d1204403259b4b3c720f682dbd76592b06dd9e4014ee9aa9f90a4e370ae",
+  "app.py": "0eb5895bceecfff50d487731dff8a4eae3370775eb936199b3b01a65fe249610",
+  "Manual-AGMT-Mail-Studio.pdf": "eea0aebc3ef20347bf6c729e312e16f7277ff2fba2faa302fc6faa4be211ef3a",
+  "sheets-contatos.csv": "2162b788294c43b8bc1c0853e362f13a96819e6b1aef4d4c41b0e8400c09344f",
+  "docker-compose.yml": "6217a9c07bacd10ca85ec9938033d49ab39361c6a741cbdd5d84ae7d32d9cf54",
+  "TESTES-EXECUTADOS.txt": "68c766c1274423ba624f5451c5fc4244d92598facd8671bb0a989c437d0d8d51",
+  "RELATORIO-VALIDACAO.json": "95343c3cd84e06ba1fcf7e38e42bf985d7ef4d3e6b1ef5ab6bc808bc348397b3",
+  "requirements.txt": "45a0f9a2f89180e9a8fe2563bc49ebd4f99cd8fedebe26ac0401154de1917da3",
+  "Dockerfile": "6444b9a59ddbc82446f674fe77cc19034e30260e0d6ea205b6c92ab88fc3b48d",
+  "LEIA-PRIMEIRO.txt": "86c362c6fe7c6fc2643e220c83a935b6a894c5de82865328b39c7910659a1b8a",
+  "public/index.html": "24c5e8f59a5b9e5f5d5c6f8bf963e9fce85f8f07f56df4f1a6992777fa118518",
+  "tests/test_app.py": "e438e2b22fac5ccd0c62084d2f496c6e6272e3b07ecd04d654c2d78b661b2c94",
+  "tests/test_core_standalone.py": "13960015cc2ef1cbcea77ae00daf83ce5fd3b1bc74de3e9869e8a994aae801e4",
+  "n8n/workflow-agmt.json": "80921a825a14b5d1fb6162f4524d8910189eb77e82954693b22a4272fa866fcd",
+  "scripts/generate_secrets.py": "5f964095d400a4ea8a47edfaf1d857692f3524fbf56250d4535e3e43e47196e4",
+  "scripts/check_bridge.py": "19d4fec257a8a18562270cd2ba1dd0b43291667b2152650e0e4985dca1193e82"
+}
