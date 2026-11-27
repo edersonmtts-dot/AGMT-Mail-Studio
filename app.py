@@ -1,4 +1,4 @@
-import os, json, time, re, secrets, hashlib, hmac, smtplib, ssl, io, csv, fcntl
+import os, json, time, re, secrets, hashlib, hmac, smtplib, ssl, io, csv, fcntl, threading
 from pathlib import Path
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -23,6 +23,12 @@ TZ=ZoneInfo('America/Sao_Paulo'); failures={}
 FIELDS=['ContatoID','Nome','Email','Empresa','Cargo','Tag','Origem','PermissaoMarketing','EvidenciaPermissao','Ativo','Observacoes']
 OPFIELDS=['StatusEmail','CampanhaAtual','StatusEnvio','UltimoEnvioEm','UltimaSincronizacaoEm','UltimoErro']
 class Rule(Exception): pass
+INTERVAL_FLOOR=30
+SCHED={'mode':'off','last_at':0,'last_reason':'','error':''}
+IDLE_WAIT=max(5,int(os.getenv('SCHEDULER_IDLE','15')))
+def send_interval():return max(INTERVAL_FLOOR,int(os.getenv('SEND_INTERVAL','30')))
+def limit_24h():return max(1,int(os.getenv('DAILY_LIMIT','100')))
+def limit_hour():return max(0,int(os.getenv('HOURLY_LIMIT','0')))
 
 def require(ok,msg):
  if not ok: raise Rule(msg)
@@ -137,7 +143,9 @@ def logout():session.clear();return jsonify(ok=True)
 def get_contacts():
  rows=contacts();return jsonify([{k:r.get(k,'') for k in ['ContatoID','Nome','Email','Empresa','Tag','StatusEmail','Ativo','PermissaoMarketing']} for r in rows])
 @app.get('/api/state')
-def state():return jsonify(campaign=read('campaign'),draft=read('draft'),sync=read('sync'),limits={'interval':int(os.getenv('SEND_INTERVAL','60')),'daily':int(os.getenv('DAILY_LIMIT','50')),'hourly':int(os.getenv('HOURLY_LIMIT','20'))})
+def state():
+ now=time.time();used=len([t for t in read('history',[]) if now-t<86400])
+ return jsonify(campaign=read('campaign'),draft=read('draft'),sync=read('sync'),scheduler=dict(SCHED),limits={'interval':send_interval(),'daily':limit_24h(),'hourly':limit_hour(),'used24h':used})
 @app.post('/api/draft')
 def draft():
  c=validate(request.json)
@@ -157,6 +165,7 @@ def testmail():
  c=validate(request.json['campaign']);to=os.environ['TEST_EMAIL'];require(email_ok(to),'TEST_EMAIL invalido')
  with locked():
   previous=read('test');require(time.time()-previous.get('at',0)>=30,'Aguarde 30 segundos entre testes')
+  hist=[t for t in read('history',[]) if time.time()-t<86400];hist.append(time.time());save('history',hist)
   smtp_send(c,{'ContatoID':'teste','Nome':'Contato de teste','Empresa':'Empresa exemplo','Email':to},to=to,test=True)
   save('test',{'at':time.time(),'hash':digest(c)})
  return jsonify(ok=True,to=to)
@@ -264,32 +273,34 @@ def sync():
   save('sync',result);audit('sync',inserted=result['inserted'],updated=result['updated'],rejected=len(result['rejected']))
  return jsonify(result)
 
-@app.post('/internal/tick')
-def tick():
+def run_tick():
  with locked():
   c=read('campaign');now=time.time()
-  if c.get('status')!='running':return jsonify(sent=False,reason='Sem campanha ativa')
+  if c.get('status')!='running':return {'sent':False,'reason':'Sem campanha ativa','wait':IDLE_WAIT}
   # Qualquer processamento interrompido e incerto: nunca repetir automaticamente.
   if any(r['status']=='processing' for r in c['recipients']):
    for r in c['recipients']:
     if r['status']=='processing':r['status']='uncertain'
-   c['status']='needs_review';save('campaign',c);return jsonify(sent=False,reason='Envio interrompido; revisar e cancelar antes de nova campanha')
+   c['status']='needs_review';save('campaign',c);return {'sent':False,'reason':'Envio interrompido; revisar e cancelar antes de nova campanha','wait':IDLE_WAIT}
   current=datetime.now(TZ);allowed=current.weekday()<5 and int(os.getenv('START_HOUR','9'))<=current.hour<int(os.getenv('END_HOUR','18'))
-  if not allowed or now<c.get('next_at',0):return jsonify(sent=False,reason='Fora da janela ou intervalo')
-  history=read('history',[]);history=[t for t in history if now-t<172800]
-  day=current.date().isoformat();daily=sum(datetime.fromtimestamp(t,TZ).date().isoformat()==day for t in history);hourly=sum(now-t<3600 for t in history)
-  if daily>=int(os.getenv('DAILY_LIMIT','50')) or hourly>=int(os.getenv('HOURLY_LIMIT','20')):return jsonify(sent=False,reason='Limite atingido')
+  if not allowed:return {'sent':False,'reason':'Fora da janela ou intervalo','wait':60}
+  if now<c.get('next_at',0):return {'sent':False,'reason':'Fora da janela ou intervalo','wait':max(1,c['next_at']-now)}
+  # Janela movel de 24 horas: conta toda tentativa de SMTP (campanha e testes).
+  history=[t for t in read('history',[]) if now-t<86400]
+  if len(history)>=limit_24h():return {'sent':False,'reason':'Limite atingido','wait':min(600,max(30,min(history)+86400-now))}
+  hl=limit_hour();recent=[t for t in history if now-t<3600]
+  if hl>0 and len(recent)>=hl:return {'sent':False,'reason':'Limite atingido','wait':min(600,max(30,min(recent)+3600-now))}
   rec=next((r for r in c['recipients'] if r['status']=='pending'),None)
-  if not rec:c['status']='completed';save('campaign',c);return jsonify(sent=False,reason='Concluida')
+  if not rec:c['status']='completed';save('campaign',c);return {'sent':False,'reason':'Concluida','wait':IDLE_WAIT}
   rows=contacts();matches=[r for r in rows if r['ContatoID']==rec['cid']]
   require(len(matches)<=1,'ContatoID duplicado; corrija antes do envio');row=matches[0] if matches else None
   if not row or not eligible(row) or row['Email'].lower()!=rec['email'].lower():
-   rec['status']='cancelled';rec['error']='Contato inelegivel ou endereco alterado';save('campaign',c);return jsonify(sent=False,reason='Contato ignorado')
+   rec['status']='cancelled';rec['error']='Contato inelegivel ou endereco alterado';save('campaign',c);return {'sent':False,'reason':'Contato ignorado','wait':1}
   try:last=datetime.fromisoformat(row.get('UltimoEnvioEm','')).timestamp()
   except (ValueError,TypeError):last=0
   if now-last<int(os.getenv('CONTACT_INTERVAL_HOURS','48'))*3600:
-   rec['status']='cancelled';rec['error']='Intervalo entre campanhas nao respeitado';save('campaign',c);return jsonify(sent=False,reason=rec['error'])
-  rec['status']='processing';rec['at']=now;c['next_at']=now+max(60,int(os.getenv('SEND_INTERVAL','60')));save('campaign',c)
+   rec['status']='cancelled';rec['error']='Intervalo entre campanhas nao respeitado';save('campaign',c);return {'sent':False,'reason':rec['error'],'wait':1}
+  rec['status']='processing';rec['at']=now;c['next_at']=now+send_interval();save('campaign',c)
   # Registra tentativa antes do SMTP: falha posterior nao libera cotas nem repete envio.
   history.append(now);save('history',history)
   try:
@@ -302,6 +313,39 @@ def tick():
    try:patch(row,{'StatusEnvio':'incerto','UltimoErro':type(e).__name__})
    except Exception:pass
   save('campaign',c);audit('smtp_attempt',campaign=c['id'],cid=rec['cid'],status=rec['status'])
- return jsonify(sent=rec['status']=='accepted',status=rec['status'])
+  return {'sent':rec['status']=='accepted','status':rec['status'],'wait':max(1,c.get('next_at',0)-time.time())}
+
+@app.post('/internal/tick')
+def tick():
+ r=run_tick();r.pop('wait',None);return jsonify(r)
+
+def pause_on_rule(e):
+ # Erro de configuracao/dados: pausa a campanha (retomavel) em vez de repetir indefinidamente.
+ try:
+  with locked():
+   c=read('campaign')
+   if c.get('status')=='running':
+    c['status']='paused';c['error']=str(e);save('campaign',c);audit('scheduler_paused',reason=str(e))
+ except Exception:app.logger.exception('Falha ao pausar campanha')
+ SCHED.update(last_at=time.time(),error=str(e))
+
+def scheduler_loop():
+ delay=3;fails=0
+ while True:
+  time.sleep(max(1,min(float(delay),600)))
+  try:
+   r=run_tick();fails=0;delay=float(r.get('wait',IDLE_WAIT))
+   SCHED.update(last_at=time.time(),last_reason=str(r.get('reason') or r.get('status') or ''),error='')
+  except Rule as e:
+   delay=IDLE_WAIT;pause_on_rule(e)
+  except Exception as e:
+   fails+=1;delay=min(300,5*2**min(fails,6));SCHED.update(last_at=time.time(),error=type(e).__name__)
+   app.logger.exception('Falha no agendador')
+
+def start_scheduler():
+ if os.getenv('SCHEDULER','internal')!='internal' or SCHED['mode']=='internal':return
+ SCHED['mode']='internal';threading.Thread(target=scheduler_loop,name='agmt-scheduler',daemon=True).start()
+
+start_scheduler()
 
 if __name__=='__main__':app.run(host='0.0.0.0',port=8000)
