@@ -23,12 +23,6 @@ TZ=ZoneInfo('America/Sao_Paulo'); failures={}
 FIELDS=['ContatoID','Nome','Email','Empresa','Cargo','Tag','Origem','PermissaoMarketing','EvidenciaPermissao','Ativo','Observacoes']
 OPFIELDS=['StatusEmail','CampanhaAtual','StatusEnvio','UltimoEnvioEm','UltimaSincronizacaoEm','UltimoErro']
 class Rule(Exception): pass
-INTERVAL_FLOOR=30
-SCHED={'mode':'off','last_at':0,'last_reason':'','error':''}
-IDLE_WAIT=max(5,int(os.getenv('SCHEDULER_IDLE','15')))
-def send_interval():return max(INTERVAL_FLOOR,int(os.getenv('SEND_INTERVAL','30')))
-def limit_24h():return max(1,int(os.getenv('DAILY_LIMIT','100')))
-def limit_hour():return max(0,int(os.getenv('HOURLY_LIMIT','0')))
 
 def require(ok,msg):
  if not ok: raise Rule(msg)
@@ -105,6 +99,81 @@ def validate(c):
  render(c,{'ContatoID':'teste','Nome':'Contato','Empresa':'Empresa','Email':'teste@example.com'})
  return {k:str(c.get(k,'')) for k in ('name','subject','html','text','include','exclude')}
 
+WINDOW=86400
+INTERVAL=30
+CAP=100
+
+def quota(now):
+ history=sorted(t for t in read('history',[]) if t>now-WINDOW)
+ wait=max([0]+([history[-1]+INTERVAL-now] if history else [])+([history[-CAP]+WINDOW-now] if len(history)>=CAP else []))
+ return history,wait
+
+def reserve():
+ now=time.time();history,wait=quota(now)
+ require(wait<=0,'Aguarde a liberacao da cota ou do intervalo SMTP')
+ save('history',history+[now]);return now
+
+def schedule_value(raw):
+ if not raw:return 0
+ require(isinstance(raw,str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}',raw),'Data ou hora invalida')
+ try:d=datetime.fromisoformat(raw).replace(tzinfo=TZ)
+ except ValueError:raise Rule('Data ou hora invalida')
+ require(d.timestamp()>time.time(),'Escolha uma data futura')
+ require(d.weekday()<5 and int(os.getenv('START_HOUR','9'))<=d.hour<int(os.getenv('END_HOUR','18')),'Escolha um horario dentro da janela de envio')
+ return d.timestamp()
+
+def archive(c):
+ if c and c.get('status') in ('completed','cancelled') and re.fullmatch('[a-f0-9]{24}',c.get('id','')):
+  c.setdefault('finished',time.time());save('archive-'+c['id'],c)
+
+def summary(c):
+ from collections import Counter
+ r=c.get('recipients',[]);counts=dict(Counter(x['status'] for x in r));errors=dict(Counter(x['error'] for x in r if x.get('error')))
+ return {**{k:c.get(k) for k in ('id','name','subject','status','created','scheduled_at','finished')},'total':len(r),'counts':counts,'errors':errors}
+
+@app.get('/api/campaigns')
+def campaigns():
+ current=read('campaign');items={}
+ for p in DATA.glob('archive-*.json'):
+  c=read(p.stem);items[c['id']]=summary(c)
+ if current:items[current['id']]=summary(current)
+ return jsonify(sorted(items.values(),key=lambda x:x['created'] or 0,reverse=True)[:100])
+
+def get_campaign(cid):
+ require(re.fullmatch('[a-f0-9]{24}',cid),'ID invalido');c=read('campaign')
+ if c.get('id')!=cid:c=read('archive-'+cid)
+ require(c,'Campanha nao encontrada');return c
+
+@app.get('/api/campaigns/<cid>')
+def campaign_detail(cid):
+ c=get_campaign(cid);return jsonify(summary=summary(c),recipients=c['recipients'],template={k:c.get(k,'') for k in ('name','subject','html','text')})
+
+@app.post('/api/reschedule')
+def reschedule():
+ with locked():
+  c=read('campaign');require(c.get('status')=='scheduled','Somente campanha agendada pode ser reagendada')
+  at=schedule_value(request.json.get('scheduled_for'));require(at,'Informe data e hora');c['scheduled_at']=at;save('campaign',c)
+ return jsonify(ok=True)
+
+@app.get('/api/templates')
+def templates():
+ return jsonify(sorted((read(p.stem) for p in DATA.glob('template-*.json')),key=lambda t:t['updated'],reverse=True))
+
+@app.post('/api/templates')
+def template_save():
+ d=request.json;c=validate(d['campaign']);cid=d.get('id') or secrets.token_hex(12)
+ require(isinstance(cid,str) and re.fullmatch('[a-f0-9]{24}',cid),'ID invalido')
+ with locked():
+  old=read('template-'+cid);require(old or sum(1 for _ in DATA.glob('template-*.json'))<100,'Limite de 100 modelos')
+  c.pop('include');c.pop('exclude');save('template-'+cid,{**c,'id':cid,'updated':time.time()})
+ return jsonify(id=cid)
+
+@app.delete('/api/templates/<cid>')
+def template_delete(cid):
+ require(re.fullmatch('[a-f0-9]{24}',cid),'ID invalido')
+ with locked():(DATA/('template-'+cid+'.json')).unlink(missing_ok=True)
+ return jsonify(ok=True)
+
 @app.before_request
 def protect():
  if request.content_length and request.content_length>3*1024*1024:raise Rule('Requisicao muito grande')
@@ -143,9 +212,7 @@ def logout():session.clear();return jsonify(ok=True)
 def get_contacts():
  rows=contacts();return jsonify([{k:r.get(k,'') for k in ['ContatoID','Nome','Email','Empresa','Tag','StatusEmail','Ativo','PermissaoMarketing']} for r in rows])
 @app.get('/api/state')
-def state():
- now=time.time();used=len([t for t in read('history',[]) if now-t<86400])
- return jsonify(campaign=read('campaign'),draft=read('draft'),sync=read('sync'),scheduler=dict(SCHED),limits={'interval':send_interval(),'daily':limit_24h(),'hourly':limit_hour(),'used24h':used})
+def state():return jsonify(campaign=read('campaign'),draft=read('draft'),sync=read('sync'),limits={'interval':INTERVAL,'daily':CAP,'hourly':0,'used24h':len(quota(time.time())[0])})
 @app.post('/api/draft')
 def draft():
  c=validate(request.json)
@@ -165,7 +232,7 @@ def testmail():
  c=validate(request.json['campaign']);to=os.environ['TEST_EMAIL'];require(email_ok(to),'TEST_EMAIL invalido')
  with locked():
   previous=read('test');require(time.time()-previous.get('at',0)>=30,'Aguarde 30 segundos entre testes')
-  hist=[t for t in read('history',[]) if time.time()-t<86400];hist.append(time.time());save('history',hist)
+  reserve()
   smtp_send(c,{'ContatoID':'teste','Nome':'Contato de teste','Empresa':'Empresa exemplo','Email':to},to=to,test=True)
   save('test',{'at':time.time(),'hash':digest(c)})
  return jsonify(ok=True,to=to)
@@ -175,7 +242,7 @@ def start():
  with locked():
   old=read('campaign')
   if old.get('review')==key:return jsonify(ok=True,id=old['id'])
-  require(old.get('status') not in ('running','paused','needs_review'),'Conclua ou cancele a campanha anterior')
+  require(old.get('status') not in ('running','scheduled','paused','needs_review'),'Conclua ou cancele a campanha anterior')
   review=read('review-'+key);require(review.get('expires',0)>time.time(),'Revisao expirada; revise novamente')
   require(read('test').get('hash')==digest(c),'Envie teste desta versao antes de iniciar')
   rows=selected(contacts(),c); unique={}
@@ -184,7 +251,8 @@ def start():
   require(review['hash']==digest({'campaign':c,'ids':ids}),'Selecao alterada. Revise novamente.')
   require(rows,'Nenhum contato elegivel')
   require(len({r['ContatoID'] for r in rows})==len(rows),'ContatoID duplicado')
-  camp={**c,'id':secrets.token_hex(12),'review':key,'status':'running','created':time.time(),'next_at':0,'recipients':[{'cid':r['ContatoID'],'email':r['Email'],'status':'pending'} for r in rows]}
+  at=schedule_value(request.json.get('scheduled_for'));archive(old)
+  camp={**c,'id':secrets.token_hex(12),'review':key,'status':'scheduled' if at else 'running','scheduled_at':at,'created':time.time(),'next_at':0,'recipients':[{'cid':r['ContatoID'],'email':r['Email'],'status':'pending'} for r in rows]}
   save('campaign',camp);audit('campaign_started',id=camp['id'],count=len(rows))
  return jsonify(ok=True,id=camp['id'])
 @app.post('/api/control')
@@ -192,7 +260,9 @@ def control():
  action=request.json.get('action')
  with locked():
   c=read('campaign');require(c,'Sem campanha')
-  if action=='pause':c['status']='paused'
+  require(c.get('status') in ('running','paused','scheduled','needs_review'),'Campanha encerrada')
+  if action=='pause':
+   require(c.get('status')=='running','Somente campanha em envio pode ser pausada');c['status']='paused'
   elif action=='resume':
    require(c.get('status')=='paused','Somente campanha pausada pode retomar');c['status']='running'
   elif action=='cancel':
@@ -200,19 +270,34 @@ def control():
    for r in c['recipients']:
     if r['status']=='pending':r['status']='cancelled'
   else:raise Rule('Acao invalida')
-  save('campaign',c);audit('campaign_control',action=action,id=c['id'])
+  save('campaign',c);archive(c);audit('campaign_control',action=action,id=c['id'])
  return jsonify(ok=True)
 @app.post('/api/upload')
 def upload():
- f=request.files.get('image');require(f is not None,'Selecione JPEG')
- require(f.filename.lower().endswith(('.jpg','.jpeg')),'Apenas JPEG')
+ f=request.files.get('image');require(f is not None,'Selecione JPEG, PNG ou GIF')
  raw=f.read(2*1024*1024+1);require(len(raw)<=2*1024*1024,'Limite de 2 MB')
- im=Image.open(io.BytesIO(raw));require(im.format=='JPEG','Conteudo nao e JPEG');require(im.width*im.height<=16000000,'Imagem acima de 16 megapixels')
- im=ImageOps.exif_transpose(im).convert('RGB');im.thumbnail((2000,2000));name=secrets.token_hex(20)+'.jpg';im.save(MEDIA/name,'JPEG',quality=88,optimize=True)
+ from PIL import ImageSequence, UnidentifiedImageError
+ try:
+  with Image.open(io.BytesIO(raw)) as im:
+   fmt=im.format;extensions={'JPEG':'jpg','PNG':'png','GIF':'gif'}
+   require(fmt in extensions,'Formato nao suportado');require(im.width*im.height<=16000000,'Imagem acima de 16 megapixels')
+   dest=io.BytesIO()
+   if fmt=='GIF':
+    require(im.n_frames<=60 and im.n_frames*im.width*im.height<=24000000,'GIF excede limite de quadros ou pixels')
+    frames=[];dur=[]
+    for frame in ImageSequence.Iterator(im):
+     copy=frame.convert('RGBA');copy.info.clear();copy.thumbnail((1200,1200));frames.append(copy);dur.append(max(20,int(frame.info.get('duration',100))))
+    frames[0].save(dest,'GIF',save_all=True,append_images=frames[1:],duration=dur,loop=im.info.get('loop',0),disposal=2)
+   else:
+    canvas=ImageOps.exif_transpose(im).convert('RGBA' if fmt=='PNG' else 'RGB');canvas.info.clear();canvas.thumbnail((2000,2000));canvas.save(dest,fmt,optimize=True)
+ except (UnidentifiedImageError,OSError,Image.DecompressionBombError) as e:raise Rule('Imagem invalida') from e
+ require(dest.tell()<=4*1024*1024,'Imagem processada excede 4 MB')
+ name=secrets.token_hex(20)+'.'+extensions[fmt];(MEDIA/name).write_bytes(dest.getvalue())
  return jsonify(url=BASE+'/media/'+name)
 @app.get('/media/<name>')
 def media(name):
- require(re.fullmatch(r'[a-f0-9]{40}\.jpg',name),'Arquivo invalido');return send_from_directory(MEDIA,name,mimetype='image/jpeg',max_age=31536000)
+ require(re.fullmatch(r'[a-f0-9]{40}\.(jpg|png|gif)',name),'Arquivo invalido')
+ return send_from_directory(MEDIA,name,max_age=31536000)
 @app.route('/unsubscribe',methods=['GET','POST'])
 def unsub():
  cid=request.args.get('cid','');t=request.args.get('token','');require(hmac.compare_digest(t,token(cid)),'Link invalido')
@@ -225,10 +310,12 @@ def unsub():
    for r in c['recipients']:
     if r['cid']==cid and r['status']=='pending':r['status']='cancelled'
    save('campaign',c)
+  audit('unsubscribe',cid=cid)
  return Response('Descadastro registrado.',mimetype='text/plain')
 @app.get('/api/export')
-def export():
- c=read('campaign');buf=io.StringIO();w=csv.writer(buf);w.writerow(['ContatoID','Email','Status','Data','Erro'])
+@app.get('/api/campaigns/<cid>/export')
+def export(cid=None):
+ c=get_campaign(cid) if cid else read('campaign');buf=io.StringIO();w=csv.writer(buf);w.writerow(['ContatoID','Email','Status','Data','Erro'])
  def safe(v):
   v=str(v);return "'"+v if v.startswith(('=','+','-','@')) else v
  for r in c.get('recipients',[]):w.writerow([safe(r.get(k,'')) for k in ('cid','email','status','at','error')])
@@ -276,35 +363,30 @@ def sync():
 def run_tick():
  with locked():
   c=read('campaign');now=time.time()
-  if c.get('status')!='running':return {'sent':False,'reason':'Sem campanha ativa','wait':IDLE_WAIT}
+  if c.get('status')=='scheduled' and now>=c['scheduled_at']:
+   c['status']='running';save('campaign',c)
+  if c.get('status')!='running':return dict(sent=False,reason='Sem campanha ativa')
   # Qualquer processamento interrompido e incerto: nunca repetir automaticamente.
   if any(r['status']=='processing' for r in c['recipients']):
    for r in c['recipients']:
     if r['status']=='processing':r['status']='uncertain'
-   c['status']='needs_review';save('campaign',c);return {'sent':False,'reason':'Envio interrompido; revisar e cancelar antes de nova campanha','wait':IDLE_WAIT}
+   c['status']='needs_review';save('campaign',c);return dict(sent=False,reason='Envio interrompido; revisar e cancelar antes de nova campanha')
   current=datetime.now(TZ);allowed=current.weekday()<5 and int(os.getenv('START_HOUR','9'))<=current.hour<int(os.getenv('END_HOUR','18'))
-  if not allowed:return {'sent':False,'reason':'Fora da janela ou intervalo','wait':60}
-  if now<c.get('next_at',0):return {'sent':False,'reason':'Fora da janela ou intervalo','wait':max(1,c['next_at']-now)}
-  # Janela movel de 24 horas: conta toda tentativa de SMTP (campanha e testes).
-  history=[t for t in read('history',[]) if now-t<86400]
-  if len(history)>=limit_24h():return {'sent':False,'reason':'Limite atingido','wait':min(600,max(30,min(history)+86400-now))}
-  hl=limit_hour();recent=[t for t in history if now-t<3600]
-  if hl>0 and len(recent)>=hl:return {'sent':False,'reason':'Limite atingido','wait':min(600,max(30,min(recent)+3600-now))}
+  if not allowed or now<c.get('next_at',0):return dict(sent=False,reason='Fora da janela ou intervalo')
   rec=next((r for r in c['recipients'] if r['status']=='pending'),None)
-  if not rec:c['status']='completed';save('campaign',c);return {'sent':False,'reason':'Concluida','wait':IDLE_WAIT}
+  if not rec:c['status']='completed';archive(c);save('campaign',c);return dict(sent=False,reason='Concluida')
+  if quota(now)[1]>0:return dict(sent=False,reason='Limite ou intervalo atingido')
   rows=contacts();matches=[r for r in rows if r['ContatoID']==rec['cid']]
   require(len(matches)<=1,'ContatoID duplicado; corrija antes do envio');row=matches[0] if matches else None
   if not row or not eligible(row) or row['Email'].lower()!=rec['email'].lower():
-   rec['status']='cancelled';rec['error']='Contato inelegivel ou endereco alterado';save('campaign',c);return {'sent':False,'reason':'Contato ignorado','wait':1}
+   rec['status']='cancelled';rec['error']='Contato inelegivel ou endereco alterado';save('campaign',c);return dict(sent=False,reason='Contato ignorado')
   try:last=datetime.fromisoformat(row.get('UltimoEnvioEm','')).timestamp()
   except (ValueError,TypeError):last=0
   if now-last<int(os.getenv('CONTACT_INTERVAL_HOURS','48'))*3600:
-   rec['status']='cancelled';rec['error']='Intervalo entre campanhas nao respeitado';save('campaign',c);return {'sent':False,'reason':rec['error'],'wait':1}
-  rec['status']='processing';rec['at']=now;c['next_at']=now+send_interval();save('campaign',c)
-  # Registra tentativa antes do SMTP: falha posterior nao libera cotas nem repete envio.
-  history.append(now);save('history',history)
+   rec['status']='cancelled';rec['error']='Intervalo entre campanhas nao respeitado';save('campaign',c);return dict(sent=False,reason=rec['error'])
+  patch(row,{'CampanhaAtual':c['id'],'StatusEnvio':'processando'})
+  at=reserve();rec['status']='processing';rec['at']=at;c['next_at']=at+INTERVAL;save('campaign',c)
   try:
-   patch(row,{'CampanhaAtual':c['id'],'StatusEnvio':'processando'})
    msgid=smtp_send(c,row);rec['status']='accepted';rec['message_id']=msgid
    patch(row,{'StatusEnvio':'aceito_smtp','UltimoEnvioEm':datetime.now(TZ).isoformat(),'UltimoErro':''})
   except Exception as e:
@@ -313,39 +395,27 @@ def run_tick():
    try:patch(row,{'StatusEnvio':'incerto','UltimoErro':type(e).__name__})
    except Exception:pass
   save('campaign',c);audit('smtp_attempt',campaign=c['id'],cid=rec['cid'],status=rec['status'])
-  return {'sent':rec['status']=='accepted','status':rec['status'],'wait':max(1,c.get('next_at',0)-time.time())}
+ return dict(sent=rec['status']=='accepted',status=rec['status'])
 
 @app.post('/internal/tick')
 def tick():
- r=run_tick();r.pop('wait',None);return jsonify(r)
+ if os.getenv('SCHEDULER','off')=='internal':return jsonify(sent=False,reason='Agendador interno ativo')
+ return jsonify(run_tick())
 
-def pause_on_rule(e):
- # Erro de configuracao/dados: pausa a campanha (retomavel) em vez de repetir indefinidamente.
- try:
-  with locked():
-   c=read('campaign')
-   if c.get('status')=='running':
-    c['status']='paused';c['error']=str(e);save('campaign',c);audit('scheduler_paused',reason=str(e))
- except Exception:app.logger.exception('Falha ao pausar campanha')
- SCHED.update(last_at=time.time(),error=str(e))
-
-def scheduler_loop():
- delay=3;fails=0
+def scheduler():
+ delay=5
  while True:
-  time.sleep(max(1,min(float(delay),600)))
+  time.sleep(delay)
   try:
-   r=run_tick();fails=0;delay=float(r.get('wait',IDLE_WAIT))
-   SCHED.update(last_at=time.time(),last_reason=str(r.get('reason') or r.get('status') or ''),error='')
-  except Rule as e:
-   delay=IDLE_WAIT;pause_on_rule(e)
-  except Exception as e:
-   fails+=1;delay=min(300,5*2**min(fails,6));SCHED.update(last_at=time.time(),error=type(e).__name__)
-   app.logger.exception('Falha no agendador')
+   c=read('campaign');now=time.time()
+   if c.get('status') not in ('running','scheduled'):delay=15;continue
+   if c.get('scheduled_at',0)>now:delay=min(15,max(1,c['scheduled_at']-now));continue
+   result=run_tick();now=time.time();c=read('campaign');delay=max(1,min(300,max(c.get('next_at',0)-now,quota(now)[1]))) if c.get('status')=='running' else 15
+   if result.get('reason')=='Fora da janela ou intervalo' and c.get('next_at',0)<=now:delay=max(60,delay)
+  except Exception:
+   app.logger.exception('Falha no agendador');delay=min(300,max(30,delay*2))
 
-def start_scheduler():
- if os.getenv('SCHEDULER','internal')!='internal' or SCHED['mode']=='internal':return
- SCHED['mode']='internal';threading.Thread(target=scheduler_loop,name='agmt-scheduler',daemon=True).start()
+if os.getenv('SCHEDULER','off')=='internal':
+ threading.Thread(target=scheduler,name='agmt-scheduler',daemon=True).start()
 
-start_scheduler()
-
-if __name__=='__main__':app.run(host='0.0.0.0',port=8000)
+if __name__=='__main__' :app.run(host='0.0.0.0',port=8000)
