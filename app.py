@@ -200,6 +200,47 @@ def contact_register():
   resp=requests.post(url,json={**row,'ContatoID':cid,'Cargo':'','Origem':'Painel AGMT','PermissaoMarketing':'NAO','EvidenciaPermissao':'','Ativo':'SIM','Observacoes':''},headers={'X-AGMT-Sheets':secret},allow_redirects=False,timeout=30);resp.raise_for_status();require(resp.status_code==200 and resp.json().get('ok') is True,'Resultado nao confirmado; confira a planilha')
  return jsonify(ok=True,id=cid)
 
+
+@app.get('/api/history')
+def permanent_history():
+ offset=request.args.get('offset',0,type=int);require(offset>=0,'Pagina invalida')
+ items={c['id']:c for c in collection('archive')+collection('queue') if c};c=read('campaign')
+ if c:items[c['id']]=c
+ rows=sorted(items.values(),key=lambda x:(x.get('created',0),x['id']),reverse=True)
+ return jsonify(items=[short(x) for x in rows[offset:offset+50]],total=len(rows))
+
+PROFILE_FIELDS=('name','website','instagram','facebook','linkedin','youtube','x','replyTo','address')
+@app.get('/api/company')
+def company_get():return jsonify(read('company'))
+@app.post('/api/company')
+def company_save():
+ d=request.json;require(isinstance(d,dict),'Dados invalidos');v={}
+ for k in PROFILE_FIELDS:
+  x=d.get(k,'');require(isinstance(x,str) and len(x)<=300,'Campo invalido: '+k);x=x.strip()
+  if x and k in PROFILE_FIELDS[1:7]:require(bool(re.fullmatch(r'https://[^\s<>"\x27]+',x)), 'Use HTTPS: '+k)
+  if x and k=='replyTo':require(email_ok(x),'E-mail invalido')
+  v[k]=x
+ require(v['name'],'Informe o nome da empresa')
+ with locked():save('company',v)
+ return jsonify(v)
+
+@app.post('/api/contacts/<cid>/edit')
+def contact_edit(cid):
+ require(bool(re.fullmatch(r'[A-Za-z0-9_-]{1,80}',cid)),'Identificador invalido')
+ url=os.getenv('SHEETS_WRITE_URL','');secret=os.getenv('SHEETS_WRITE_SECRET','');require(url.startswith('https://') and len(secret)>=40,'Webhook de escrita nao configurado')
+ d=request.json;require(isinstance(d,dict),'Dados invalidos');changes={}
+ for k in ('Nome','Empresa','Tag'):
+  v=d.get(k,'');require(isinstance(v,str) and len(v)<=300,'Campo invalido');v=v.strip();require(not re.match(r'^[=+@-]',v),'Campo inicia com caractere de formula');changes[k]=v
+ require(changes['Nome'],'Informe o nome')
+ with locked():
+  matches=[r for r in contacts() if r['ContatoID']==cid];require(len(matches)==1,'Contato ausente ou duplicado')
+  try:
+   resp=requests.post(url,json={'operation':'update','ContatoID':cid,**changes},headers={'X-AGMT-Sheets':secret},allow_redirects=False,timeout=30)
+   result=resp.json() if resp.status_code==200 else {}
+  except (requests.RequestException,ValueError):raise Rule('Resultado nao confirmado; confira a planilha antes de repetir')
+  require(isinstance(result,dict) and result.get('ok') is True and result.get('operation')=='update' and result.get('ContatoID')==cid,'Edicao nao confirmada; confira o webhook e a planilha')
+ return jsonify(ok=True,pending_sync=True)
+
 @app.before_request
 def protect():
  if request.content_length and request.content_length>3*1024*1024:raise Rule('Requisicao muito grande')
