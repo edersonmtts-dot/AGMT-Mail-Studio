@@ -710,7 +710,4 @@ $('#insight').onclick=()=>panel('Sugestões',(w)=>{const items=page==='Campanhas
 let rev=0;const go0=go;go=function(name){const k=++rev;const r=go0(name);if(!csrf)return r;api('company').then(c=>{if(k!==rev)return;apply(c);if(name==='Configurações')settings($('#pgGeneric'))}).catch(e=>{if(name==='Configurações'&&k===rev)toast(e.message,true)});if(name==='Público'||name==='Painel'||name==='Análises'){const b=button(name==='Público'?'Gerenciar contatos':'Histórico de campanhas',name==='Público'?contactPanel:()=>historyView());$('#crumb').append(' ',b)}notifications();return r};
 })();
 </script><script src="/static/interface.js"></script>
-<div id="email-canvas"></div>
-<div id="block-inspector"></div>
-<div id="settings-panel"></div>
 </body></html>
