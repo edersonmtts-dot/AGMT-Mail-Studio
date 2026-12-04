@@ -1,11 +1,6 @@
 // public/interface.js
-// UI BEHAVIOR PATCH — versão corrigida e autônoma
-// - Injeta botões "Inserir cabeçalho padrão" e "Inserir rodapé padrão" no construtor
-// - Cabeçalho é inserido antes dos blocos; rodapé depois
-// - Página de configuração recebe cadastro prévio de cabeçalho e rodapé
-// - Modelos prontos de cabeçalho e rodapé
-// - Logo light/dark, empresa, CNPJ, endereço, descadastro e informações legais
-// - Persistência local via localStorage
+// AGMT Mail Studio — construtor de e-mails
+// Versão completa e autônoma
 
 const STORAGE_KEY = 'agmt-mail-studio-ui-settings';
 
@@ -469,7 +464,6 @@ function ensureBuilderButtons() {
   const toolbar = document.createElement('div');
   toolbar.id = 'agmt-builder-actions';
   toolbar.className = 'agmt-builder-actions';
-  toolbar.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;margin:0 0 16px;';
 
   toolbar.innerHTML = `
     <button type="button" data-action="insert-header" class="agmt-button">Inserir cabeçalho padrão</button>
@@ -477,57 +471,6 @@ function ensureBuilderButtons() {
   `;
 
   canvas.parentNode.insertBefore(toolbar, canvas);
-}
-
-function ensureSettingsSection() {
-  if (document.getElementById('agmt-company-settings')) return;
-
-  const container =
-    document.getElementById('settings-panel') ||
-    document.getElementById('configuracoes') ||
-    document.querySelector('main') ||
-    document.body;
-
-  const section = document.createElement('section');
-  section.id = 'agmt-company-settings';
-  section.className = 'agmt-company-settings';
-  section.style.cssText = 'margin:24px 0;padding:20px;border:1px solid #e5e7eb;border-radius:12px;background:#ffffff;';
-
-  section.innerHTML = `
-    <h2>Cabeçalho e rodapé da empresa</h2>
-    <p class="agmt-settings-note">Cadastre os dados uma vez e reutilize nos e-mails criados no construtor.</p>
-
-    <div class="agmt-settings-grid" style="display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));">
-      <label>Nome da empresa<input type="text" data-setting="companyName" value="${escapeHtml(state.settings.companyName || '')}" /></label>
-      <label>CNPJ<input type="text" data-setting="companyCnpj" value="${escapeHtml(state.settings.companyCnpj || '')}" /></label>
-      <label>Endereço<input type="text" data-setting="companyAddress" value="${escapeHtml(state.settings.companyAddress || '')}" /></label>
-      <label>URL de descadastro<input type="url" data-setting="unsubscribeUrl" value="${escapeHtml(state.settings.unsubscribeUrl || '')}" /></label>
-      <label>Logo versão light<input type="url" data-setting="logoLightUrl" value="${escapeHtml(state.settings.logoLightUrl || '')}" /></label>
-      <label>Logo versão dark<input type="url" data-setting="logoDarkUrl" value="${escapeHtml(state.settings.logoDarkUrl || '')}" /></label>
-    </div>
-
-    <label style="display:block;margin-top:12px;">Informações legais<textarea data-setting="legalInfo" rows="3">${escapeHtml(state.settings.legalInfo || '')}</textarea></label>
-
-    <div style="display:grid;gap:12px;margin-top:16px;grid-template-columns:1fr;">
-      <label>Cabeçalho padrão (HTML)
-        <textarea data-setting="headerHtml" rows="8">${escapeHtml(state.settings.headerHtml || '')}</textarea>
-      </label>
-      <button type="button" data-action="apply-header-template">Aplicar modelo prévio de cabeçalho</button>
-
-      <label>Rodapé padrão (HTML)
-        <textarea data-setting="footerHtml" rows="8">${escapeHtml(state.settings.footerHtml || '')}</textarea>
-      </label>
-      <button type="button" data-action="apply-footer-template">Aplicar modelo prévio de rodapé</button>
-    </div>
-
-    <div style="display:flex;gap:8px;margin-top:16px;flex-wrap:wrap;">
-      <button type="button" data-action="save-settings">Salvar configurações</button>
-      <button type="button" data-action="preview-header">Pré-visualizar cabeçalho</button>
-      <button type="button" data-action="preview-footer">Pré-visualizar rodapé</button>
-    </div>
-  `;
-
-  container.appendChild(section);
 }
 
 function renderSettings() {
@@ -581,6 +524,16 @@ function exportHtml() {
 </html>`;
 }
 
+function downloadHtml() {
+  const blob = new Blob([exportHtml()], { type: 'text/html;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'email-agmt.html';
+  link.click();
+  URL.revokeObjectURL(url);
+}
+
 function bindEvents() {
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-action]');
@@ -588,6 +541,9 @@ function bindEvents() {
 
     const action = button.dataset.action;
     const id = button.dataset.id;
+    const type = button.dataset.type;
+
+    if (action === 'add-block') addBlock(type);
 
     if (action === 'move-up') {
       const index = state.blocks.findIndex(block => block.id === id);
@@ -639,6 +595,8 @@ function bindEvents() {
       }
     }
 
+    if (action === 'export-html') downloadHtml();
+
     if (action === 'suggest-header') {
       const block = getSelectedBlock();
       if (block) {
@@ -676,7 +634,6 @@ function bindEvents() {
 function init() {
   loadSettings();
   ensureBuilderButtons();
-  ensureSettingsSection();
   bindEvents();
   renderBlocks();
   renderInspector();
