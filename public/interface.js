@@ -1,8 +1,8 @@
 // public/interface.js
-// AGMT Mail Studio — construtor de e-mails
-// Versão completa e autônoma
+// AGMT Mail Studio — construtor de e-mails integrado ao backend
 
 const STORAGE_KEY = 'agmt-mail-studio-ui-settings';
+let CSRF = '';
 
 const state = {
   blocks: [],
@@ -20,6 +20,13 @@ const state = {
     primaryColor: '#2563eb',
     textColor: '#111827',
     backgroundColor: '#ffffff'
+  },
+  campaign: {
+    name: '',
+    subject: '',
+    text: '',
+    include: '',
+    exclude: ''
   }
 };
 
@@ -50,17 +57,59 @@ function nl2br(value = '') {
   return escapeHtml(value).replace(/\n/g, '<br>');
 }
 
+async function getCsrf() {
+  if (CSRF) return CSRF;
+
+  const response = await fetch('/api/session', {
+    credentials: 'include'
+  });
+
+  if (!response.ok) {
+    throw new Error('Sessão expirada. Faça login novamente.');
+  }
+
+  const data = await response.json();
+  CSRF = data.csrf || '';
+  return CSRF;
+}
+
+async function apiPost(url, payload) {
+  const csrf = await getCsrf();
+
+  const response = await fetch(url, {
+    method: 'POST',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      'X-CSRF': csrf
+    },
+    body: JSON.stringify(payload)
+  });
+
+  const data = await response.json().catch(() => ({}));
+
+  if (!response.ok) {
+    throw new Error(data.error || 'Falha na operação.');
+  }
+
+  return data;
+}
+
 function loadSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
-    Object.assign(state.settings, saved);
+    Object.assign(state.settings, saved.settings || {});
+    Object.assign(state.campaign, saved.campaign || {});
   } catch (error) {
-    console.warn('Não foi possível carregar as configurações salvas.', error);
+    console.warn('Não foi possível carregar as configurações locais.', error);
   }
 }
 
-function saveSettings() {
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state.settings));
+function saveLocal() {
+  localStorage.setItem(STORAGE_KEY, JSON.stringify({
+    settings: state.settings,
+    campaign: state.campaign
+  }));
 }
 
 function getBlock(id) {
@@ -473,14 +522,61 @@ function ensureBuilderButtons() {
   canvas.parentNode.insertBefore(toolbar, canvas);
 }
 
-function renderSettings() {
-  const section = document.getElementById('agmt-company-settings');
-  if (!section) return;
+function renderSettingsSection() {
+  const container = document.getElementById('agmt-company-settings');
+  if (!container) return;
 
-  section.querySelectorAll('[data-setting]').forEach(input => {
-    const field = input.dataset.setting;
-    input.value = state.settings[field] || '';
-  });
+  const settings = state.settings;
+
+  container.innerHTML = `
+    <p class="settings-note">Cadastre os dados da empresa e os modelos padrão de cabeçalho e rodapé.</p>
+
+    <div class="settings-grid">
+      <label>Nome da empresa<input type="text" data-setting="companyName" value="${escapeHtml(settings.companyName || '')}" /></label>
+      <label>CNPJ<input type="text" data-setting="companyCnpj" value="${escapeHtml(settings.companyCnpj || '')}" /></label>
+      <label>Endereço<input type="text" data-setting="companyAddress" value="${escapeHtml(settings.companyAddress || '')}" /></label>
+      <label>URL de descadastro<input type="url" data-setting="unsubscribeUrl" value="${escapeHtml(settings.unsubscribeUrl || '')}" /></label>
+      <label>Logo versão light<input type="url" data-setting="logoLightUrl" value="${escapeHtml(settings.logoLightUrl || '')}" /></label>
+      <label>Logo versão dark<input type="url" data-setting="logoDarkUrl" value="${escapeHtml(settings.logoDarkUrl || '')}" /></label>
+    </div>
+
+    <label style="display:block;margin-top:12px;">Informações legais
+      <textarea data-setting="legalInfo" rows="3">${escapeHtml(settings.legalInfo || '')}</textarea>
+    </label>
+
+    <div class="settings-block">
+      <label>Cabeçalho padrão (HTML)
+        <textarea data-setting="headerHtml" rows="8">${escapeHtml(settings.headerHtml || '')}</textarea>
+      </label>
+      <div class="settings-actions">
+        <button type="button" data-action="apply-header-template">Aplicar modelo prévio</button>
+        <button type="button" data-action="preview-header">Pré-visualizar</button>
+      </div>
+    </div>
+
+    <div class="settings-block">
+      <label>Rodapé padrão (HTML)
+        <textarea data-setting="footerHtml" rows="8">${escapeHtml(settings.footerHtml || '')}</textarea>
+      </label>
+      <div class="settings-actions">
+        <button type="button" data-action="apply-footer-template">Aplicar modelo prévio</button>
+        <button type="button" data-action="preview-footer">Pré-visualizar</button>
+      </div>
+    </div>
+
+    <div class="settings-actions">
+      <button type="button" data-action="save-settings">Salvar configurações</button>
+      <button type="button" data-action="save-company">Salvar dados no servidor</button>
+    </div>
+  `;
+}
+
+function renderCampaignMeta() {
+  const name = document.getElementById('campaign-name');
+  const subject = document.getElementById('campaign-subject');
+
+  if (name) name.value = state.campaign.name || '';
+  if (subject) subject.value = state.campaign.subject || '';
 }
 
 function updateBlockField(id, field, value) {
@@ -493,6 +589,10 @@ function updateBlockField(id, field, value) {
 
 function updateSetting(field, value) {
   state.settings[field] = value;
+}
+
+function updateCampaignField(field, value) {
+  state.campaign[field] = value;
 }
 
 function exportHtml() {
@@ -534,6 +634,53 @@ function downloadHtml() {
   URL.revokeObjectURL(url);
 }
 
+async function saveCompany() {
+  try {
+    await apiPost('/api/company', {
+      name: state.settings.companyName,
+      website: '',
+      instagram: '',
+      facebook: '',
+      linkedin: '',
+      youtube: '',
+      x: '',
+      replyTo: '',
+      address: state.settings.companyAddress
+    });
+
+    saveLocal();
+    alert('Dados da empresa salvos no servidor.');
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
+async function saveDraft() {
+  try {
+    if (!state.campaign.name.trim()) {
+      throw new Error('Informe o nome da campanha.');
+    }
+
+    if (!state.campaign.subject.trim()) {
+      throw new Error('Informe o assunto do e-mail.');
+    }
+
+    await apiPost('/api/draft', {
+      name: state.campaign.name,
+      subject: state.campaign.subject,
+      html: exportHtml(),
+      text: state.campaign.text || '',
+      include: state.campaign.include || '',
+      exclude: state.campaign.exclude || ''
+    });
+
+    saveLocal();
+    alert('Rascunho salvo no servidor.');
+  } catch (error) {
+    alert(error.message);
+  }
+}
+
 function bindEvents() {
   document.addEventListener('click', event => {
     const button = event.target.closest('[data-action]');
@@ -564,25 +711,29 @@ function bindEvents() {
 
     if (action === 'apply-header-template') {
       state.settings.headerHtml = buildDefaultHeaderHtml();
-      saveSettings();
-      renderSettings();
+      saveLocal();
+      renderSettingsSection();
     }
 
     if (action === 'apply-footer-template') {
       state.settings.footerHtml = buildDefaultFooterHtml();
-      saveSettings();
-      renderSettings();
+      saveLocal();
+      renderSettingsSection();
     }
 
     if (action === 'save-settings') {
-      saveSettings();
-      alert('Configurações salvas.');
+      saveLocal();
+      alert('Configurações salvas neste navegador.');
     }
+
+    if (action === 'save-company') saveCompany();
+    if (action === 'save-draft') saveDraft();
+    if (action === 'export-html') downloadHtml();
 
     if (action === 'preview-header') {
       const preview = window.open('', '_blank');
       if (preview) {
-        preview.document.write(buildDefaultHeaderHtml());
+        preview.document.write(state.settings.headerHtml || buildDefaultHeaderHtml());
         preview.document.close();
       }
     }
@@ -590,12 +741,10 @@ function bindEvents() {
     if (action === 'preview-footer') {
       const preview = window.open('', '_blank');
       if (preview) {
-        preview.document.write(buildDefaultFooterHtml());
+        preview.document.write(state.settings.footerHtml || buildDefaultFooterHtml());
         preview.document.close();
       }
     }
-
-    if (action === 'export-html') downloadHtml();
 
     if (action === 'suggest-header') {
       const block = getSelectedBlock();
@@ -619,6 +768,7 @@ function bindEvents() {
   document.addEventListener('input', event => {
     const field = event.target.dataset.field;
     const setting = event.target.dataset.setting;
+    const campaignField = event.target.dataset.campaign;
 
     if (field && state.selectedBlockId) {
       updateBlockField(state.selectedBlockId, field, event.target.value);
@@ -626,7 +776,12 @@ function bindEvents() {
 
     if (setting) {
       updateSetting(setting, event.target.value);
-      saveSettings();
+      saveLocal();
+    }
+
+    if (campaignField) {
+      updateCampaignField(campaignField, event.target.value);
+      saveLocal();
     }
   });
 }
@@ -637,7 +792,8 @@ function init() {
   bindEvents();
   renderBlocks();
   renderInspector();
-  renderSettings();
+  renderSettingsSection();
+  renderCampaignMeta();
 }
 
 document.addEventListener('DOMContentLoaded', init);
