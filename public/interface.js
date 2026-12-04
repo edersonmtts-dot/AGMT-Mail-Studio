@@ -181,6 +181,73 @@ dialog{border-radius:16px;max-width:min(680px,94vw)}
 .stepper{overflow-x:auto}
 .edtools{overflow-x:auto;flex-wrap:nowrap}
 }
+
+/* =====================================================================
+   UI STABILITY PATCH · correções de quebra, alinhamento e responsividade
+   ===================================================================== */
+:root{
+  --agmt-radius-sm:10px;
+  --agmt-radius-lg:16px;
+  --agmt-shadow-1:0 1px 2px rgba(16,24,40,.06);
+  --agmt-shadow-2:0 8px 24px rgba(16,24,40,.08);
+}
+*{min-width:0}
+body{overflow-x:hidden}
+img,svg,video{max-width:100%}
+.logo{width:auto!important;max-width:200px;height:44px!important;object-fit:contain}
+.logo-mark{width:36px;height:36px;object-fit:contain}
+.biglogo{width:min(280px,100%);height:auto}
+.brandrow,.brandname,.topl,.top-actions,.userpill,.titlebar,.actions,.toolbar,.pagehead,.hubhead,.dlgbar,.rowitem,.hrow,.tplitem,.rtlink{min-width:0}
+.brandname b,.brandtxt,.crumb,.titlebar h1,.page h1,.pagehead h1,.hubhead h1,.card h2,.card h3,.stat strong,.chartcard h3,.choice strong,.tplitem b,.hrow b{overflow-wrap:anywhere;word-break:break-word}
+.mi,.btn,.pal,.tpl,.choice,.fld,.sel2,.tag,.pill,.badge,.soon{min-width:0;overflow-wrap:anywhere}
+.btn{white-space:nowrap}
+.btn span,.btn b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.top{align-items:center}
+.topl{display:flex;align-items:center;gap:10px}
+.search{display:flex;align-items:center}
+.bell,.icon-btn,.ai,.userpill{display:flex;align-items:center;justify-content:center}
+.userpill{gap:10px}
+.side{display:flex;flex-direction:column}
+.menu{display:flex;flex-direction:column}
+.mi{display:flex;align-items:center}
+.mi svg{flex:none}
+.work{display:grid;grid-template-columns:minmax(220px,clamp(240px,18vw,300px)) minmax(0,1fr) minmax(220px,clamp(240px,18vw,300px));align-items:start}
+.mail{width:100%;max-width:820px}
+.subj,.body{min-width:0;overflow-wrap:anywhere}
+.s1,.s2{overflow-wrap:anywhere}
+.card{overflow:hidden}
+.card .sub,.hint,.msg,.choice span,.tplitem small,.hrow small,.planrow,.planbox p{overflow-wrap:anywhere}
+.props,.left,.right{min-width:0}
+.fld,.sel2,textarea{width:100%;min-width:0}
+.row2{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+.colorrow{flex-wrap:wrap}
+dialog{max-width:min(760px,94vw)}
+.dlg{min-width:0;overflow-wrap:anywhere}
+.dlgbar{align-items:center}
+.pv{min-width:0}
+.pv iframe{max-width:100%}
+.toast{max-width:min(560px,92vw);overflow-wrap:anywhere}
+.rtbar{max-width:min(640px,96vw)}
+.rtlink input{min-width:0}
+@media(max-width:1280px){
+.work{grid-template-columns:minmax(210px,240px) minmax(0,1fr) minmax(210px,240px);gap:16px}
+.titlebar,.top{padding-left:24px;padding-right:24px}
+.work,.page{padding-left:24px;padding-right:24px}
+}
+@media(max-width:1100px){
+.work{grid-template-columns:minmax(0,1fr)}
+.left,.right{position:static;max-height:none;overflow:visible}
+.mail{max-width:100%}
+}
+@media(max-width:860px){
+.top,.titlebar,.work,.page{padding-left:16px;padding-right:16px}
+.btn{height:44px}
+.titlebar .actions{width:100%}
+.titlebar .actions .btn{flex:1 1 auto;justify-content:center}
+.cards,.choices,.stats{grid-template-columns:1fr}
+.chartcard{grid-template-columns:1fr}
+.chartcard>div:first-child{border-right:0;border-bottom:1px solid var(--agmt-line)}
+}
 `;
 (document.head||document.documentElement).append(css);
 
