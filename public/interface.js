@@ -306,3 +306,93 @@ if(!frame.hidden)renderMenu();
 }
 
 })();
+
+/* =====================================================================
+   UI BEHAVIOR PATCH · prévia, modais, logo automática e topo/rodapé
+   ===================================================================== */
+(function(){
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+function toastMsg(m,err){ if(typeof toast==='function') toast(m,err); else console.log(m); }
+/* modal spacing */
+const css=document.createElement('style');css.textContent=`
+.dlgbar{gap:14px!important;margin-top:18px!important;justify-content:flex-end!important;flex-wrap:wrap!important}
+.dlgbar .btn{min-width:104px}
+.dlgbar .btn+.btn{margin-left:0}
+`;
+document.head.append(css);
+/* preview refresh */
+document.addEventListener('click',e=>{
+ const b=e.target.closest('button,[role=button]');
+ if(!b) return;
+ const t=(b.textContent||'').trim();
+ if(!/pr[ée]via\s+desktop/i.test(t)) return;
+ setTimeout(()=>{
+  const f=document.querySelector('.pv iframe');
+  if(!f) return;
+  try{
+   const d=typeof campaignData==='function'?campaignData(true):null;
+   const html=d&&(d.html||(d.template&&d.template.html));
+   if(html) f.srcdoc=html;
+  }catch(_){}
+ },80);
+},true);
+/* no auto logo */
+if(typeof window.startCampaign==='function'){
+ const sc=window.startCampaign;
+ window.startCampaign=function(...a){
+  if(a[0]&&typeof a[0]==='object'){a[0]={...a[0],logoUrl:''}}
+  return sc.apply(this,a);
+ };
+}
+/* standard header/footer templates */
+const TOP='__AGMT_TOP__',FOOT='__AGMT_FOOTER__';
+async function listTemplates(){try{return await api('workspace/template')}catch(_){return []}}
+async function upsertStd(kind,html){
+ const name=kind==='top'?TOP:FOOT;
+ const list=await listTemplates();
+ const old=(list||[]).find(x=>x.name===name);
+ const payload={data:{name,subject:name,html,text:'',include:'',exclude:''}};
+ if(old){payload.id=old.id;payload.revision=old.revision||0}
+ await api('workspace/template',payload);
+}
+async function insertStd(kind){
+ try{
+  const list=await listTemplates();
+  const name=kind==='top'?TOP:FOOT;
+  const item=(list||[]).find(x=>x.name===name);
+  if(!item){toastMsg('Cadastre o '+(kind==='top'?'topo':'rodapé')+' padrão nas configurações.',true);return}
+  const conv=typeof importHtml==='function'?importHtml(item.html,{shell:false}):null;
+  const blocks=conv&&conv.state&&conv.state.blocks;
+  if(!blocks||!blocks.length){toastMsg('Não foi possível converter o padrão em blocos.',true);return}
+  if(typeof S==='object'&&S&&Array.isArray(S.blocks)){S.blocks.push(...blocks);if(typeof render==='function')render();toastMsg('Bloco inserido.')}
+ }catch(e){toastMsg(e.message||'Falha ao inserir.',true)}
+}
+function addEditorButtons(){
+ const send=$('#send');if(!send||$('#agmtTopBtn'))return;
+ const mk=(id,label,kind)=>{const b=el('button','btn',label);b.id=id;b.type='button';b.onclick=()=>insertStd(kind);return b};
+ const top=mk('agmtTopBtn','Inserir topo padrão','top');
+ const foot=mk('agmtFootBtn','Inserir rodapé padrão','foot');
+ send.before(top,foot);
+}
+/* settings UI */
+function ensureSettingsUI(){
+ const pg=$('#pgGeneric');if(!pg||pg.hidden)return;
+ const h=pg.querySelector('h1');if(!h||!/configura/i.test(h.textContent||''))return;
+ if($('#agmtEmailStd'))return;
+ const card=el('div','card');card.id='agmtEmailStd';
+ card.append(el('h2',null,'E-mail padrão'));
+ card.append(el('p','sub','Cadastre o topo e o rodapé reutilizáveis. Eles não são inseridos automaticamente; use os botões no editor.'));
+ const area=(id,label)=>{const l=el('label',null,label);const t=el('textarea','fld');t.id=id;t.rows=6;t.placeholder='Cole aqui o HTML do '+(id==='agmtTopHtml'?'topo':'rodapé');return [l,t]};
+ const [lt,tt]=area('agmtTopHtml','Topo padrão');
+ const [lf,tf]=area('agmtFootHtml','Rodapé padrão');
+ const bs=el('div','dlgbar');
+ const bt=el('button','btn','Salvar topo');bt.onclick=async()=>{try{await upsertStd('top',tt.value.trim());toastMsg('Topo padrão salvo.')}catch(e){toastMsg(e.message||'Falha ao salvar.',true)}};
+ const bf=el('button','btn','Salvar rodapé');bf.onclick=async()=>{try{await upsertStd('foot',tf.value.trim());toastMsg('Rodapé padrão salvo.')}catch(e){toastMsg(e.message||'Falha ao salvar.',true)}};
+ bs.append(bt,bf);
+ card.append(lt,tt,lf,tf,bs);
+ pg.append(card);
+}
+new MutationObserver(()=>{addEditorButtons();ensureSettingsUI()}).observe(document.body,{childList:true,subtree:true});
+addEditorButtons();ensureSettingsUI();
+})();
