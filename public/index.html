@@ -18,7 +18,7 @@ button, input, select, textarea{font:inherit;color:inherit}
 button{cursor:pointer}
 [hidden]{display:none!important}
 svg{flex:none}
-.frame{width:100vw;height:100vh;height:100dvh;display:grid;grid-template-columns:240px minmax(0,1fr)}
+.frame{height:100vh;height:100dvh;display:grid;grid-template-columns:240px minmax(0,1fr)}
 .frame.collapsed{grid-template-columns:78px minmax(0,1fr)}
 .side{display:flex;flex-direction:column;min-width:0;min-height:0;height:100%;overflow-y:auto}
 .brandrow{display:flex;align-items:center;gap:6px}
@@ -49,9 +49,9 @@ svg{flex:none}
 .titlebar h1{line-height:1.2}
 .titlebar p{color:var(--muted);font-size:13px}
 .actions{display:flex;gap:12px;flex-wrap:wrap}
-.btn{height:42px;padding:0 18px;display:inline-flex;align-items:center;gap:9px;font-size:13px}
+.btn{height:42px;padding:0 18px}
 .btn svg{width:16px;height:16px}
-.btn.small{height:34px;padding:0 12px;font-size:12px;border-radius:10px}
+.btn.small{height:34px;padding:0 12px;border-radius:10px}
 .work{flex:1;min-height:0;overflow:auto;display:grid;grid-template-columns:clamp(240px,17vw,300px) minmax(0,1fr) clamp(240px,17vw,300px);align-items:start;background:#f7f8fc}
 .work>*{margin-top:26px}
 .card{padding:22px 20px;min-width:0}
@@ -187,7 +187,7 @@ body{background:#fff}
 .collapsed .planbox{display:none}
 .top{border-bottom:1px solid var(--bd);background:#fff}
 .crumb{color:var(--ink)}
-.search{background:#f3f4f8;border:0;box-shadow:none;border-radius:10px;height:42px}
+.search{background:#f3f4f8;border:0;box-shadow:none;border-radius:10px}
 .bell{background:transparent;border:0;box-shadow:none;border-radius:10px;width:40px;height:40px}
 .bell:hover, .icon-btn:hover{background:#f3f5fb}
 .ai{background:var(--brand-tint);border:0;box-shadow:none;color:var(--brand);border-radius:10px;font-weight:600}
@@ -210,12 +210,12 @@ body{background:#fff}
 .fld, .sel2{border:1px solid #d9dce6;background:#fff;box-shadow:none;border-radius:10px}
 .page h1{font-size:22px;font-weight:600;margin-bottom:16px}
 .cards{gap:16px}
-.banner{display:flex;gap:18px;align-items:flex-start;background:#edf1fd;border:1px solid #dbe3f8;border-radius:14px;padding:24px;margin-bottom:20px}
+.banner{display:flex;gap:18px;background:#edf1fd;border:1px solid #dbe3f8;border-radius:14px;padding:24px;margin-bottom:20px}
 .banner .bi{width:58px;height:58px;border-radius:12px;background:#dde5fb;color:var(--brand);display:grid;place-items:center;flex:none}
-.banner h2{margin:0 0 4px;font-size:21px;font-weight:600;color:var(--brand)}
-.banner p{margin:0 0 16px;color:var(--text);font-size:14px}
-.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:20px;margin-bottom:20px}
-.stat{background:#fff;border:1px solid var(--bd);border-radius:14px;padding:18px 20px;display:flex;flex-direction:column;gap:14px}
+.banner h2{font-size:21px;font-weight:600;color:var(--brand)}
+.banner p{color:var(--text);font-size:14px}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));margin-bottom:20px}
+.stat{background:#fff;border:1px solid var(--bd);border-radius:14px;flex-direction:column;gap:14px}
 .stat .si{width:50px;height:50px;border-radius:50%;display:grid;place-items:center;color:#fff}
 .stat .si svg{width:22px;height:22px}
 .stat span{font-size:13px;color:var(--text)}
@@ -226,8 +226,7 @@ body{background:#fff}
 .chartcard h3{margin:0 0 14px;font-size:18px;font-weight:600;color:var(--ink)}
 .chartcard .k{font-size:13px;color:var(--muted)}
 .chartcard .v{font-size:30px;font-weight:700;color:var(--ink);margin-bottom:14px}
-.bars{display:flex;align-items:flex-end;gap:14px;height:230px;border-bottom:1px solid var(--bd);padding-top:8px}
-.bars .col{flex:1;height:100%;display:flex;align-items:flex-end}
+.bars{border-bottom:1px solid var(--bd)}
 .bars .col b{display:block;width:100%;border-radius:6px 6px 0 0;background:var(--brand)}
 .legend{display:flex;gap:16px;font-size:12px;color:var(--text);margin-bottom:12px}
 .legend i{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--brand);margin-right:6px}
@@ -386,10 +385,10 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
 .collapsed .mgroup{padding:4px 0}
 .collapsed .mi{justify-content:center;padding:8px 0}
 .collapsed .soon{display:none}
-.main{background:#fff;min-width:0}
+.main{background:#fff}
 .top{height:var(--top-h);min-height:var(--top-h);padding:0 var(--pad);gap:16px;flex-wrap:nowrap}
 .topl{flex:1 1 0;min-width:0}
-.crumb{flex:1 1 auto;min-width:0;font-size:18px;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.crumb{flex:1 1 auto;min-width:0;font-weight:600;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .top-actions{flex:none;gap:10px}
 .search{flex:0 1 320px;width:320px;min-width:0;cursor:text}
 .search input{min-width:0;cursor:text}
@@ -397,12 +396,10 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
 .userpill b{display:block;max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #insight{display:none}
 #bell{position:relative}
-#bell[data-unread]:not([data-unread=""])::after{content:attr(data-unread);position:absolute;top:2px;right:2px;min-width:18px;height:18px;line-height:18px;text-align:center;background:#B4231D;color:#fff;border-radius:99px;font-size:11px;padding:0 4px}
+#bell[data-unread]:not([data-unread=""])::after{content:attr(data-unread);position:absolute;text-align:center;background:#B4231D;color:#fff;border-radius:99px}
 #pop{width:min(360px,92vw);max-height:60vh;overflow:auto;padding:8px;text-align:left}
-.page{padding:24px var(--pad) 40px}
-.pagehead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px 16px;flex-wrap:wrap;margin:0 0 20px}
-.pagehead h1, .page>h1{margin:0;font-size:24px;line-height:1.25}
-.pagehead .acts, .toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.page>h1{margin:0}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
 .toolbar{margin:4px 0 18px}
 .page .btn, .page>.btn, .page .card .btn{margin:0}
 .card>.btn{margin:8px 8px 0 0}
@@ -432,7 +429,7 @@ html{scroll-padding-top:96px;scroll-padding-bottom:24px}
 .titlebar>div:first-child{min-width:0;flex:1 1 auto}
 .titlebar h1{font-size:20px;margin:0}
 .titlebar p{margin:2px 0 0}
-.titlebar .actions{flex:none;gap:8px;position:relative}
+.titlebar .actions{gap:8px;position:relative}
 .work{padding:0 var(--pad) 32px;gap:20px}
 .left, .right{max-height:calc(100dvh - 240px)}
 #blockFilter{width:100%;margin:0 0 10px}
@@ -506,7 +503,6 @@ dialog{border-radius:16px;max-width:min(680px,94vw)}
 :root{--danger:#D92D20;--danger-ink:#B4231D;--side:264px;--top-h:64px;--pad:24px}
 .skip{position:fixed;left:12px;top:-64px;z-index:400;background:var(--brand);color:#fff;padding:10px 16px;border-radius:10px;font-weight:600;text-decoration:none}
 .skip:focus{top:12px}
-.main:focus{outline:0}
 .s1::placeholder, .s2::placeholder{color:#6b7280}
 .soon{color:#4b5563}
 @media (min-width:861px){
@@ -516,7 +512,7 @@ dialog{border-radius:16px;max-width:min(680px,94vw)}
   .right{max-height:calc(var(--work-h,100dvh) - 52px)}
 }
 .titlebar{flex-wrap:wrap}
-.titlebar .actions{flex-wrap:wrap;justify-content:flex-end}
+.titlebar .actions{flex:1 1 auto;min-width:0;flex-wrap:wrap;justify-content:flex-end}
 .btn.danger{color:var(--danger-ink)}
 @media (max-width:860px){
   .lbl{display:inline}
@@ -530,10 +526,67 @@ dialog{border-radius:16px;max-width:min(680px,94vw)}
   .rh{width:16px}
   #libGrid .libdel{width:34px;height:34px}
 }
+.frame{width:100%}
+.main{min-width:0;position:relative}
+.main:focus, .main:focus-visible{outline:0!important}
+.page{display:flex;flex-direction:column;gap:16px;padding:24px var(--pad) 48px;max-width:none}
+.page>*{margin:0;max-width:none;min-width:0;align-self:stretch}
+.page>.sec-head, .page>.sechead{margin:0}
+.page>h1{font-size:24px;line-height:1.25;font-weight:600}
+.page>.btn, .page>button, .page>a.btn{align-self:flex-start}
+.page>select, .page>input{align-self:flex-start;width:min(100%,420px)}
+.page>.cards, .page>.stats, .toolbar{margin:0}
+.crumb{font-size:16px}
+.ctx{position:absolute;top:calc(var(--top-h) + 19px);right:var(--pad);z-index:5;display:flex;align-items:center;gap:8px}
+.ctx:empty{display:none}
+.ctx:not(:empty)~.page>h1{padding-right:240px}
+.sechead{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sechead h2{margin:0;font-size:18px;font-weight:600;color:var(--ink)}
+.dashwrap{display:flex;flex-direction:column;gap:16px}
+.dashwrap>*{margin:0}
+.banner{align-items:center;margin:0}
+.banner p{margin:0 0 14px;max-width:72ch}
+.banner h2{margin:0 0 6px}
+.stats{margin:0;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:16px}
+.stat{display:grid;grid-template-columns:50px minmax(0,1fr);grid-template-areas:"i l" "i v";column-gap:16px;row-gap:2px;align-items:center;padding:16px 20px}
+.stat .si{grid-area:i}
+.stat span{grid-area:l}
+.stat strong{grid-area:v}
+.chartcard{margin:0}
+.chartcard .v.dt{font-size:20px;line-height:1.3;font-weight:600}
+.bars{display:flex;align-items:stretch;gap:14px;height:250px;border:0;padding-top:0;overflow-x:auto}
+.bars .col{flex:0 1 96px;min-width:56px;height:auto;display:flex;flex-direction:column;align-items:center;gap:6px}
+.bars .cv{font-size:12px;font-weight:600;color:var(--ink)}
+.bars .ct{flex:1;width:100%;display:flex;align-items:flex-end;justify-content:center;border-bottom:1px solid var(--bd)}
+.bars .ct b{width:min(100%,44px)}
+.bars .cn{width:100%;font-size:11px;color:var(--muted);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bars .empty{margin:auto;color:var(--muted);font-size:13px}
+#bell[data-unread]:not([data-unread=""])::after{top:3px;right:1px;min-width:16px;height:16px;line-height:16px;font-size:10px;padding:0 3px;box-shadow:0 0 0 2px #fff}
+.page .card{display:flex;flex-wrap:wrap;gap:8px;align-content:flex-start}
+.page .card>*{margin:0;min-width:0}
+.page .card>h2, .page .card>h3, .page .card>p, .page .card>div, .page .card>details, .page .card>input, .page .card>select, .page .card>textarea, .page .card>label, .page .card>.rowitem, .page .card>.sec-head{flex:0 0 100%;max-width:100%}
+.page .card>.btn, .page .card>button, .page .card>a.btn{flex:0 0 auto}
+.page .card .sub{margin-bottom:6px}
+.page .card:has(>label){display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px 16px;align-items:end}
+.page .card:has(>label)>*{grid-column:1/-1}
+.page .card:has(>label)>label{grid-column:auto}
+.page .card:has(>label)>.btn, .page .card:has(>label)>button{justify-self:start}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:40px;padding-top:0;padding-bottom:0;font-size:13.5px}
+.btn.small{min-height:34px;font-size:12.5px}
+input.fld, select.fld, select.sel2{height:40px;font-size:14px}
+textarea.fld{min-height:96px;font-size:14px}
+.topl .icon-btn, .bell{width:40px;height:40px}
+.search{height:40px}
+@media (max-width:860px){
+  .ctx{position:static;justify-content:flex-end;padding:12px var(--pad) 0;background:#f7f8fc}
+  .ctx:not(:empty)~.page>h1{padding-right:0}
+  .page{padding-top:16px}
+}
 </style></head><body>
 <a class="skip" href="#conteudo">Pular para o conteúdo</a><noscript><p style="padding:24px;font:16px Arial">Este painel precisa de JavaScript para funcionar.</p></noscript>
 <div class="frame" id="frame" hidden><aside class="side"><div class="brandrow"><div class="brandname"><img class="logo" id="logo" alt="AGMT Studio mail" width="200" height="44" decoding="async"><img class="logo-mark" id="logoMark" alt="AGMT" width="36" height="36" decoding="async"></div></div><nav class="menu" id="menu" aria-label="Menu principal"></nav><div class="planbox" id="planbox"><h4>Seu plano</h4><div class="planrow"><span>Envios nas últimas 24 h</span><b id="pl1">—</b></div><div class="bar"><i id="pb1" style="width:0%"></i></div><div class="planrow"><span>Intervalo entre envios</span><b id="pl2">—</b></div><div class="bar"><i id="pb2" style="width:0%"></i></div><p>Precisa de mais? <a id="pgo">Ver configurações</a></p></div><div class="side-foot"><button class="mi" id="exit" type="button" title="Sair do painel" aria-label="Sair do painel"><svg viewBox="0 0 24 24" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></svg><span class="lbl">Sair</span></button></div></aside>
 <main class="main" id="conteudo" tabindex="-1"><header class="top"><div class="topl"><button class="icon-btn" id="collapse" aria-label="Recolher menu lateral" aria-expanded="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v14H4zM9 5v14"/></svg></button><div class="crumb" id="crumb"></div></div><div class="top-actions"><label class="search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m21 21-4-4"/></svg><input id="search" type="search" placeholder="Buscar · Ctrl+K" aria-label="Busca global" aria-haspopup="dialog" autocomplete="off"></label><div style="position:relative"><button class="bell" id="bell" aria-label="Notificações" aria-expanded="false"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9a6 6 0 0 1 12 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 0 0 4 0"/></svg></button><div class="pop" id="pop" hidden>Nenhuma notificação nesta prévia.</div></div><button class="ai" id="insight"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.4 2.4.9-2.4.9L19 21l-.9-2.8-2.4-.9 2.4-.9z"/></svg><span>Sugestões</span></button><div class="userpill"><div class="avatar">AG</div><div><b>AGMT Marketing</b><small>Painel de envios</small></div></div></div></header>
+<div class="ctx" id="ctx"></div>
 <nav class="stepper" id="stepper" aria-label="Etapas da campanha" hidden><button type="button" data-s="1"><b>1</b><span>Template</span></button><i></i><button type="button" data-s="2"><b>2</b><span>Mensagem</span></button><i></i><button type="button" data-s="3"><b>3</b><span>Revisão e envio</span></button></nav><section id="pgPick" hidden><h1>Nova campanha</h1><p class="sub" style="color:var(--muted)">Etapa 1 de 3 · escolha como começar. Depois você segue para o editor de mensagem.</p><div class="choices" id="choices"></div></section><section id="pgCampaign"><div class="titlebar"><div><h1>Nova campanha</h1><p>Rascunho · Não enviado <span id="dirty"></span></p></div><div class="actions"><button class="btn" id="preview"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>Prévia</button><button class="btn" id="save"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3zM7 3v6h8V3M7 21v-7h10v7"/></svg>Salvar rascunho</button><button class="btn" id="saveTpl" type="button">Salvar como template</button><button class="btn primary" id="send"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4z"/></svg>Continuar para revisão</button></div></div>
 <div class="work"><aside class="card left" aria-label="Construtor"><h2>Construtor de e-mail</h2><p class="sub">Arraste e solte para montar sua mensagem</p><div id="paletteWrap"><input class="fld" id="blockFilter" type="search" placeholder="Filtrar blocos e templates" aria-label="Filtrar blocos e templates" autocomplete="off"><h3>Blocos de conteúdo</h3><div id="palette"></div><h3>Templates</h3><div id="templates"></div><p class="sub" id="nores" hidden>Nenhum item encontrado.</p></div></aside>
 <div><div class="mail"><div class="subj"><input class="s1" id="subject" maxlength="200" placeholder="Assunto do e-mail" aria-label="Assunto do e-mail"><input class="s2" id="pre" maxlength="160" placeholder="Texto de prévia..." aria-label="Texto de prévia"></div><div class="body" id="canvas" aria-label="Mensagem"></div></div></div>
@@ -985,10 +1038,10 @@ $$('#stepper button[data-s]').forEach(b=>b.onclick=()=>{const k=+b.dataset.s;if(
 act($('#saveTpl'),async()=>{const n=prompt('Nome do template');if(!n||!n.trim())return;await api('workspace/template',{data:{...campaignData(true),name:n.trim()}});toast('Template salvo no servidor. Ele aparece em "Template salvo" ao iniciar uma campanha.')});
 (function(){const IC={ok:'<svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8 12 3 3 5-6"/></svg>',mail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4zM4 7l8 6 8-6"/></svg>',flag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 21V4M5 4h12l-2 4 2 4H5"/></svg>',clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>'};
 const dashBase=dashboard;dashboard=async function(p,run){await dashBase(p,run);if(run!==pageRun)return;try{const [rows,state]=await Promise.all([api('campaigns'),api('state')]);if(run!==pageRun)return;const acc=r=>r.counts?.accepted||0,sent=rows.reduce((a,r)=>a+acc(r),0),sched=rows.filter(r=>r.status==='scheduled').length,l=state.limits||{};
- const wrap=el('div'),ban=el('div','banner'),bi=el('div','bi');bi.innerHTML=IC.ok;const bt=el('div');bt.append(el('h2',null,'Seu painel está ativo'),el('p',null,'Escolha um template, monte a mensagem no editor de arrastar e soltar, revise o público e envie sua campanha com segurança.'));const bb=el('button','btn primary','Nova campanha →');bb.type='button';bb.onclick=()=>newCampaign();bt.append(bb);ban.append(bi,bt);
+ const wrap=el('div','dashwrap'),ban=el('div','banner'),bi=el('div','bi');bi.innerHTML=IC.ok;const bt=el('div');bt.append(el('h2',null,'Seu painel está ativo'),el('p',null,'Escolha um template, monte a mensagem no editor de arrastar e soltar, revise o público e envie sua campanha com segurança.'));const bb=el('button','btn primary','Nova campanha →');bb.type='button';bb.onclick=()=>newCampaign();bt.append(bb);ban.append(bi,bt);
  const sx=el('div','stats');for(const [lab2,val,col,ic] of [['E-mails aceitos pelo SMTP',sent,'#1d4ed8',IC.mail],['Campanhas',rows.length,'#ea580c',IC.flag],['Agendadas',sched,'#7c3aed',IC.clock]]){const c=el('div','stat'),i=el('div','si');i.style.background=col;i.innerHTML=ic;c.append(i,el('span',null,lab2),el('strong',null,String(val)));sx.append(c)}
- const cc=el('div','chartcard'),a=el('div'),b=el('div');a.append(el('h3',null,'Métricas principais'),el('div','k','Total aceito pelo SMTP'),el('div','v',String(sent)),el('div','k','Última verificação do agendador'),el('div','v',fmtDate((state.scheduler||{}).last_at)));
- const last=rows.slice(0,12).reverse(),mx=Math.max(1,...last.map(acc));b.append(el('h3',null,'Suas campanhas'));const lg=el('div','legend');lg.innerHTML='<span><i></i>Aceitos por campanha</span>';b.append(lg);const bars=el('div','bars');for(const r of last){const c=el('div','col'),bar=el('b');bar.style.height=Math.max(3,acc(r)/mx*100)+'%';c.title=(r.name||'')+': '+acc(r);c.append(bar);bars.append(c)}b.append(bars);cc.append(a,b);wrap.append(ban,sx,cc);const h1=p.querySelector('h1');if(h1)h1.after(wrap);else p.prepend(wrap);
+ const cc=el('div','chartcard'),a=el('div'),b=el('div');a.append(el('h3',null,'Métricas principais'),el('div','k','Total aceito pelo SMTP'),el('div','v',String(sent)),el('div','k','Última verificação do agendador'),el('div','v dt',fmtDate((state.scheduler||{}).last_at)));
+ const last=rows.slice(0,12).reverse(),mx=Math.max(1,...last.map(acc));b.append(el('h3',null,'Suas campanhas'));const lg=el('div','legend');lg.innerHTML='<span><i></i>Aceitos por campanha</span>';b.append(lg);const bars=el('div','bars');for(const r of last){const c=el('div','col'),ct=el('div','ct'),bar=el('b');bar.style.height=Math.max(3,acc(r)/mx*100)+'%';c.title=(r.name||'')+': '+acc(r);ct.append(bar);c.append(el('span','cv',String(acc(r))),ct,el('small','cn',r.name||'—'));bars.append(c)}if(!last.length)bars.append(el('p','empty','Nenhuma campanha enviada ainda.'));b.append(bars);cc.append(a,b);wrap.append(...(page==='Painel'?[ban]:[]),sx,cc);const h1=p.querySelector(':scope > h1');if(h1)h1.after(wrap);else p.prepend(wrap);const tb=p.querySelector(':scope > .toolbar'),g2=p.querySelector(':scope > .cards');if(tb&&g2){const sh=el('div','sechead');sh.append(el('h2',null,page==='Painel'?'Campanhas recentes':'Campanhas'),tb);g2.before(sh)}
  const used=+l.used24h||0,day=+l.daily||0;$('#pl1').textContent=day?used+' de '+day:String(used);$('#pb1').style.width=(day?Math.min(100,used/day*100):0)+'%';$('#pl2').textContent=l.interval!=null?l.interval+' s':'—';$('#pb2').style.width=l.interval!=null?'35%':'0%'}catch(e){}};
 $('#pgo').onclick=()=>go('Configurações')})();
 hreset();
@@ -1029,7 +1082,7 @@ function drawEvents(){const p=$('#pop');p.replaceChildren();if(!events.length)p.
 function readEvents(xs){for(const e of xs)seen.add(e.id);try{localStorage.setItem('agmt-timeline-read',JSON.stringify([...seen].slice(-150)))}catch(_){}$('#bell').dataset.unread=events.filter(e=>!seen.has(e.id)).length||'';drawEvents()}
 $('#bell').addEventListener('click',()=>notifications(true));setInterval(notifications,60000);
 $('#insight').onclick=()=>panel('Sugestões',(w)=>{const items=page==='Campanhas'?lint().filter(x=>x[0]!=='ok').map(x=>x[1]):[];if(!company.name)items.push('Preencha os dados da empresa em Configurações.');if(events.some(e=>e.id.endsWith(':needs_review')))items.push('Há campanha aguardando revisão. Confira o relatório antes de reenviar.');if(!items.length)items.push('Nenhuma pendência detectada nesta tela.');for(const x of items)w.append(el('p',null,x));w.append(el('p','sub','Sugestões por regras do painel; nenhum dado é enviado a um serviço de IA.'))});
-let rev=0;const go0=go;go=function(name){const k=++rev;const r=go0(name);if(!csrf)return r;if(name==='Configurações'||Date.now()-companyAt>300000){companyAt=Date.now();api('company').then(c=>{if(k!==rev)return;apply(c);if(name==='Configurações')settings($('#pgGeneric'))}).catch(e=>{companyAt=0;if(name==='Configurações'&&k===rev)toast(e.message,true)})}if(name==='Público'||name==='Painel'||name==='Análises'){const b=button(name==='Público'?'Gerenciar contatos':'Histórico de campanhas',name==='Público'?contactPanel:()=>historyView());$('#crumb').append(' ',b)}notifications();return r};
+let rev=0;const go0=go;go=function(name){const k=++rev;const r=go0(name);if(!csrf)return r;if(name==='Configurações'||Date.now()-companyAt>300000){companyAt=Date.now();api('company').then(c=>{if(k!==rev)return;apply(c);if(name==='Configurações')settings($('#pgGeneric'))}).catch(e=>{companyAt=0;if(name==='Configurações'&&k===rev)toast(e.message,true)})}$('#ctx').replaceChildren();if(name==='Público'||name==='Painel'||name==='Análises'){const b=button(name==='Público'?'Gerenciar contatos':'Histórico de campanhas',name==='Público'?contactPanel:()=>historyView());$('#ctx').append(b)}notifications();return r};
 window.AGMT={editorContact,openReport};
 })();
 </script><script src="/static/interface.js"></script>

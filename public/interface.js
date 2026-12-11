@@ -35,7 +35,7 @@ renderMenu=function(){
     m.append(sec)})};
 
 /* gaveta (celular) e recolhimento (desktop) */
-const scrim=el('div','scrim');scrim.hidden=true;frame.append(scrim);
+const scrim=el('div','scrim');scrim.hidden=true;document.body.append(scrim);
 function closeDrawer(){frame.classList.remove('drawer');scrim.hidden=true;collapseBtn.setAttribute('aria-expanded','false')}
 scrim.onclick=closeDrawer;
 const collapseBase=collapse;
@@ -49,13 +49,11 @@ addEventListener('resize',()=>{if(!MOBILE()&&frame.classList.contains('drawer'))
 const work=$('.work');
 if(work&&'ResizeObserver' in window)new ResizeObserver(()=>work.style.setProperty('--work-h',work.clientHeight+'px')).observe(work);
 
-/* páginas geradas por JS: título + ações agrupadas (idempotente) */
+/* páginas geradas por JS: botões soltos viram uma barra de ações (idempotente) */
 let busy=false;
 function decorate(){
   if(busy||pg.hidden)return;busy=true;
   try{
-    const h1=[...pg.children].find(x=>x.tagName==='H1');
-    if(h1&&!h1.closest('.pagehead')){const head=el('div','pagehead'),acts=el('div','acts');h1.before(head);head.append(h1,acts)}
     let run=null;
     for(const c of [...pg.children]){
       const bare=(c.tagName==='BUTTON'||c.tagName==='A')&&c.classList.contains('btn');
