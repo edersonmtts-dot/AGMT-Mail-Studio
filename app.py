@@ -65,7 +65,7 @@ def selected(rows,c):
 def digest(d):return hashlib.sha256(json.dumps(d,sort_keys=True,ensure_ascii=False).encode()).hexdigest()
 def token(cid):return hmac.new(SECRET.encode(),('unsubscribe:'+cid).encode(),hashlib.sha256).hexdigest()
 def render(c,r,test=False):
- body=c['html']
+ body=mirror(c['html'],True)
  url=BASE+'/unsubscribe?cid='+requests.utils.quote(r['ContatoID'])+'&token='+token(r['ContatoID'])
  vals={'nome':r.get('Nome',''),'empresa':r.get('Empresa',''),'email':r.get('Email',''),'descadastro':url}
  for k,v in vals.items():body=body.replace('{{'+k+'}}',escape(str(v),quote=True))
@@ -77,12 +77,12 @@ def render(c,r,test=False):
 
 def smtp_send(c,r,to=None,test=False):
  body,url=render(c,r,test)
- m=EmailMessage(); m['From']=os.environ['SMTP_FROM'];m['To']=to or r['Email'];m['Subject']=('[TESTE] ' if test else '')+c['subject']
+ m=EmailMessage(); m['From']=os.environ['SMTP_FROM'];m['To']=to or r['Email'];m['Subject']=('[TESTE] ' if test else '')+mirror(c['subject'])
  m['Reply-To']=os.getenv('SMTP_REPLY_TO',os.environ['SMTP_FROM'])
  m['List-Unsubscribe']='<'+url+'>';m['List-Unsubscribe-Post']='List-Unsubscribe=One-Click'
  from email.utils import make_msgid
  m['Message-ID']=make_msgid(domain=os.environ['SMTP_FROM'].split('@')[-1].strip('>'))
- m.set_content(c.get('text','') or 'Versao HTML disponivel neste e-mail.');m.add_alternative(body,subtype='html')
+ m.set_content(mirror(c.get('text','')) or 'Versao HTML disponivel neste e-mail.');m.add_alternative(body,subtype='html')
  host=os.environ['SMTP_HOST'];port=int(os.getenv('SMTP_PORT','587'));ctx=ssl.create_default_context()
  transport=smtplib.SMTP_SSL(host,port,timeout=30,context=ctx) if port==465 else smtplib.SMTP(host,port,timeout=30)
  try:
@@ -235,6 +235,7 @@ def asset_delete(name):
  require(re.fullmatch(r'[a-f0-9]{40}\.(jpg|png|gif)',name),'Arquivo invalido');force=request.args.get('force')=='1'
  with locked():
   p=MEDIA/name;require(p.exists(),'Imagem nao encontrada')
+  require(not read('company').get('logo','').endswith('/'+name),'Imagem em uso como logo da empresa: troque a logo em Configuracoes antes de descartar')
   sent=[c for c in [read('campaign')]+collection('archive')+collection('queue') if c and name in str(c.get('html',''))]
   require(not sent,'Imagem usada em campanha enviada ou agendada: descartar quebraria o e-mail ja distribuido')
   docs=collection('v2_draft')+collection('v2_template')+collection('template')+[read('draft')]
@@ -266,18 +267,61 @@ def permanent_history():
  rows=sorted(items.values(),key=lambda x:(x.get('created',0),x['id']),reverse=True)
  return jsonify(items=[short(x) for x in rows[offset:offset+50]],total=len(rows))
 
-PROFILE_FIELDS=('name','website','instagram','facebook','linkedin','youtube','x','replyTo','address')
+PROFILE_FIELDS=('name','cnpj','phone','replyTo','website','instagram','facebook','linkedin','youtube','x','address','logo')
+SOCIAL={'instagram':(('instagram.com',),'https://instagram.com/'),'facebook':(('facebook.com','fb.com'),'https://facebook.com/'),'linkedin':(('linkedin.com',),'https://www.linkedin.com/company/'),'youtube':(('youtube.com','youtu.be'),'https://youtube.com/@'),'x':(('x.com','twitter.com'),'https://x.com/')}
+COMPANY_TOKENS={'empresa_remetente':'name','site_empresa':'website','instagram_empresa':'instagram','facebook_empresa':'facebook','linkedin_empresa':'linkedin','youtube_empresa':'youtube','x_empresa':'x','email_empresa':'replyTo','endereco_empresa':'address','telefone_empresa':'phone','cnpj_empresa':'cnpj'}
+def norm_url(x,field,hosts=None,base=None):
+ x=x.strip()
+ if not x:return ''
+ if base and re.fullmatch(r'@?[A-Za-z0-9._-]{1,60}',x):return base+x.lstrip('@')
+ if not re.match(r'https?://',x,re.I):x='https://'+x
+ x=re.sub(r'^http://','https://',x,flags=re.I)
+ require(bool(re.fullmatch(r'https://[^\s<>"\x27]+',x)),'Endereco invalido: '+field)
+ host=re.match(r'https://([^/:?#]+)',x).group(1).lower()
+ host=host[4:] if host.startswith('www.') else host
+ require('.' in host,'Endereco invalido: '+field)
+ if hosts:require(any(host==h or host.endswith('.'+h) for h in hosts),'O endereco de '+field+' nao pertence a essa rede')
+ return re.sub(r'^https://[^/?#]+',lambda m:m.group(0).lower(),x)
+def norm_phone(x):
+ d=re.sub(r'\D','',x)
+ if not d:return ''
+ if d.startswith('55') and len(d)>11:d=d[2:]
+ require(len(d) in (10,11) and d[0]!='0' and (len(d)==10 or d[2]=='9'),'Telefone invalido: use DDD + numero')
+ return '(%s) %s-%s'%(d[:2],d[2:-4],d[-4:])
+def cnpj_ok(d):
+ if len(d)!=14 or len(set(d))==1:return False
+ def dv(n):
+  s=0;p=n-7
+  for i in range(n):
+   s+=int(d[i])*p;p-=1
+   if p<2:p=9
+  r=s%11;return 0 if r<2 else 11-r
+ return dv(12)==int(d[12]) and dv(13)==int(d[13])
+def mirror(text,html=False):
+ co=read('company');name=str(co.get('name',''));logo=str(co.get('logo',''));text=str(text)
+ q=(lambda s:escape(str(s),quote=True)) if html else str
+ if html:
+  tag=('<img src="'+q(logo)+'" alt="'+q(name)+'" style="display:inline-block;max-width:200px;height:auto;border:0">') if logo else ''
+  text=re.sub(r'(<[^>]*>)|\{\{logo_empresa\}\}',lambda m:m.group(1).replace('{{logo_empresa}}',q(name)) if m.group(1) else tag,text)
+ else:text=text.replace('{{logo_empresa}}',name)
+ text=text.replace('{{logo_empresa_url}}',q(logo))
+ for k,f in COMPANY_TOKENS.items():text=text.replace('{{'+k+'}}',q(co.get(f,'')))
+ return text
 @app.get('/api/company')
 def company_get():return jsonify(read('company'))
 @app.post('/api/company')
 def company_save():
  d=request.json;require(isinstance(d,dict),'Dados invalidos');v={}
  for k in PROFILE_FIELDS:
-  x=d.get(k,'');require(isinstance(x,str) and len(x)<=300,'Campo invalido: '+k);x=x.strip()
-  if x and k in PROFILE_FIELDS[1:7]:require(bool(re.fullmatch(r'https://[^\s<>"\x27]+',x)), 'Use HTTPS: '+k)
-  if x and k=='replyTo':require(email_ok(x),'E-mail invalido')
-  v[k]=x
- require(v['name'],'Informe o nome da empresa')
+  x=d.get(k,'');require(isinstance(x,str) and len(x)<=300,'Campo invalido: '+k);v[k]=re.sub(r'\s+',' ',x).strip() if k in ('name','address') else x.strip()
+ require(v['name'],'Informe o nome da empresa');require(len(v['name'])<=120,'Nome da empresa muito longo (max. 120)');require(len(v['address'])<=200,'Endereco muito longo (max. 200)')
+ v['website']=norm_url(v['website'],'site')
+ for k,(hosts,base) in SOCIAL.items():v[k]=norm_url(v[k],k,hosts,base)
+ v['replyTo']=v['replyTo'].lower();require(not v['replyTo'] or email_ok(v['replyTo']),'E-mail invalido')
+ v['phone']=norm_phone(v['phone']);dg=re.sub(r'\D','',v['cnpj']);require(not dg or cnpj_ok(dg),'CNPJ invalido')
+ v['cnpj']='%s.%s.%s/%s-%s'%(dg[:2],dg[2:5],dg[5:8],dg[8:12],dg[12:]) if dg else ''
+ lg=v['logo'];pre=BASE+'/media/'
+ require(not lg or (lg.startswith(pre) and re.fullmatch(r'[a-f0-9]{40}\.(jpg|png|gif)',lg[len(pre):]) and (MEDIA/lg[len(pre):]).exists()),'Logo invalida: envie a imagem pelo painel')
  with locked():save('company',v)
  return jsonify(v)
 
