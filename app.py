@@ -8,6 +8,7 @@ from html import escape
 import requests
 from PIL import Image, ImageOps
 from flask import Flask, request, session, jsonify, send_from_directory, Response
+from werkzeug.exceptions import HTTPException, NotFound
 from werkzeug.security import check_password_hash
 
 DATA=Path(os.getenv('DATA_DIR','./data')); DATA.mkdir(parents=True,exist_ok=True)
@@ -20,6 +21,7 @@ for secret_name in ('INTERNAL_SECRET','BRIDGE_SECRET'):
 app=Flask(__name__,static_folder='public',static_url_path='/static')
 app.config.update(SECRET_KEY=SECRET,MAX_CONTENT_LENGTH=3*1024*1024,SESSION_COOKIE_HTTPONLY=True,SESSION_COOKIE_SAMESITE='Strict',SESSION_COOKIE_SECURE=BASE.startswith('https://'),PERMANENT_SESSION_LIFETIME=28800)
 TZ=ZoneInfo('America/Sao_Paulo'); failures={}
+STATIC_OK=('.js','.css','.png','.jpg','.jpeg','.gif','.svg','.ico','.webp','.woff','.woff2')
 FIELDS=['ContatoID','Nome','Email','Empresa','Cargo','Tag','Origem','PermissaoMarketing','EvidenciaPermissao','Ativo','Observacoes']
 OPFIELDS=['StatusEmail','CampanhaAtual','StatusEnvio','UltimoEnvioEm','UltimaSincronizacaoEm','UltimoErro']
 class Rule(Exception): pass
@@ -180,10 +182,65 @@ def workspace_put(kind):
  return jsonify(item)
 @app.delete('/api/workspace/<kind>/<cid>')
 def workspace_delete(kind,cid):
- require(kind in ('draft','template','segment'),'Colecao invalida');cid_ok(cid)
+ require(kind in ('draft','template','segment'),'Colecao invalida')
  with locked():
-  (DATA/('v2_'+kind+'-'+cid+'.json')).unlink(missing_ok=True)
-  if kind=='template':(DATA/('template-'+cid+'.json')).unlink(missing_ok=True)
+  if kind=='draft' and cid=='legacy':(DATA/'draft.json').unlink(missing_ok=True)
+  else:
+   cid_ok(cid);(DATA/('v2_'+kind+'-'+cid+'.json')).unlink(missing_ok=True)
+   if kind=='template':(DATA/('template-'+cid+'.json')).unlink(missing_ok=True)
+ audit('discarded',kind=kind,id=cid)
+ return jsonify(ok=True)
+
+# ---- Descartar: historico, contatos e imagens ----
+@app.delete('/api/campaigns/<cid>')
+def campaign_delete(cid):
+ cid_ok(cid);done=('completed','cancelled');found=False
+ with locked():
+  active=read('campaign')
+  if active.get('id')==cid:
+   require(active.get('status') in done,'Cancele a campanha antes de descartar');(DATA/'campaign.json').unlink();found=True
+  q=read('queue-'+cid)
+  if q:
+   require(q.get('status') in done,'Cancele o agendamento antes de descartar');(DATA/('queue-'+cid+'.json')).unlink();found=True
+  p=DATA/('archive-'+cid+'.json')
+  if p.exists():p.unlink();found=True
+  require(found,'Campanha nao encontrada')
+ audit('campaign_discarded',id=cid)
+ return jsonify(ok=True)
+def contact_row(cid):
+ require(isinstance(cid,str) and re.fullmatch(r'[A-Za-z0-9_-]{1,80}',cid),'Identificador invalido')
+ row=next((r for r in contacts() if r['ContatoID']==cid),None);require(row,'Contato nao encontrado');return row
+@app.post('/api/contacts/<cid>/discard')
+def contact_discard(cid):
+ with locked():
+  row=contact_row(cid);require(row.get('StatusEmail','ativo')!='descadastrado','Contato descadastrado pelo proprio destinatario: o bloqueio e permanente')
+  patch(row,{'StatusEmail':'bloqueado','StatusEnvio':'cancelado','UltimoErro':'Descartado no painel'})
+  for key,c in [('campaign',read('campaign'))]+[('queue-'+q['id'],q) for q in collection('queue') if q]:
+   if c and c.get('status') in ('running','scheduled','paused','needs_review'):
+    changed=False
+    for r in c.get('recipients',[]):
+     if r.get('cid')==cid and r.get('status')=='pending':r['status']='cancelled';changed=True
+    if changed:save(key,c)
+ audit('contact_discarded',id=cid)
+ return jsonify(ok=True)
+@app.post('/api/contacts/<cid>/restore')
+def contact_restore(cid):
+ with locked():
+  row=contact_row(cid);require(row.get('StatusEmail')=='bloqueado' and row.get('UltimoErro')=='Descartado no painel','So contatos descartados neste painel podem ser restaurados')
+  patch(row,{'StatusEmail':'ativo','StatusEnvio':'','UltimoErro':''})
+ audit('contact_restored',id=cid)
+ return jsonify(ok=True)
+@app.delete('/api/assets/<name>')
+def asset_delete(name):
+ require(re.fullmatch(r'[a-f0-9]{40}\.(jpg|png|gif)',name),'Arquivo invalido');force=request.args.get('force')=='1'
+ with locked():
+  p=MEDIA/name;require(p.exists(),'Imagem nao encontrada')
+  sent=[c for c in [read('campaign')]+collection('archive')+collection('queue') if c and name in str(c.get('html',''))]
+  require(not sent,'Imagem usada em campanha enviada ou agendada: descartar quebraria o e-mail ja distribuido')
+  docs=collection('v2_draft')+collection('v2_template')+collection('template')+[read('draft')]
+  require(force or not any(d and name in str(d.get('html','')) for d in docs),'USADA_EM_MODELO: a imagem aparece em rascunho ou template salvo')
+  p.unlink()
+ audit('asset_discarded',name=name)
  return jsonify(ok=True)
 
 @app.get('/api/assets')
@@ -243,6 +300,7 @@ def contact_edit(cid):
 
 @app.before_request
 def protect():
+ if request.path.startswith('/static/') and not request.path.lower().endswith(STATIC_OK):raise NotFound()
  if request.content_length and request.content_length>3*1024*1024:raise Rule('Requisicao muito grande')
  if request.path.startswith('/internal/'):
   require(hmac.compare_digest(request.headers.get('X-AGMT-Internal',''),os.environ['INTERNAL_SECRET']),'Nao autorizado')
@@ -258,8 +316,11 @@ def headers(r):
 def rule(e):return jsonify(error=str(e)),400
 @app.errorhandler(Exception)
 def err(e):
+ if isinstance(e,HTTPException):return jsonify(error=e.name),e.code
  app.logger.exception('Falha de operacao')
  return jsonify(error='Falha no servidor. Consulte os logs privados; a operacao pode exigir revisao.'),500
+@app.get('/favicon.ico')
+def favicon():return '',204
 @app.get('/')
 def index():return send_from_directory('public','index.html')
 @app.post('/api/login')
@@ -445,8 +506,8 @@ def run_tick():
    for r in c['recipients']:
     if r['status']=='processing':r['status']='uncertain'
    c['status']='needs_review';save('campaign',c);return dict(sent=False,reason='Envio interrompido; revisar e cancelar antes de nova campanha')
-  current=datetime.now(TZ);allowed=current.weekday()<5 and int(os.getenv('START_HOUR','9'))<=current.hour<int(os.getenv('END_HOUR','18'))
-  if not allowed or now<c.get('next_at',0):return dict(sent=False,reason='Fora da janela ou intervalo')
+  in_window=allowed(datetime.now(TZ))
+  if not in_window or now<c.get('next_at',0):return dict(sent=False,reason='Fora da janela ou intervalo')
   rec=next((r for r in c['recipients'] if r['status']=='pending'),None)
   if not rec:c['status']='completed';archive(c);save('campaign',c);return dict(sent=False,reason='Concluida')
   if quota(now)[1]>0:return dict(sent=False,reason='Cota ou intervalo SMTP')
