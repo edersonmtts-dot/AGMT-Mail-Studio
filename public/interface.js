@@ -1,10 +1,10 @@
 /* AGMT Studio mail · interface.js
    Comportamento da interface: menu agrupado, busca global (Ctrl+K), gaveta no celular,
-   retorno de foco em diálogos e ajustes de layout. Os estilos ficam no index.html.
-   Carregue DEPOIS do script principal (e de descartar.js/importar.js). */
+   retorno de foco em diálogos, escolha de modelo na página (sem modal) e cards com pré-visualização.
+   Os estilos ficam no index.html. Carregue DEPOIS do script principal, de descartar.js e de importar.js. */
 (()=>{
 'use strict';
-if(typeof go!=='function'||typeof renderMenu!=='function'||typeof api!=='function'||typeof report!=='function'||typeof collapse!=='function'||typeof el!=='function'||typeof icon!=='function'||typeof $!=='function'||typeof menu==='undefined'){console.warn('interface.js: painel não encontrado');return}
+if(typeof go!=='function'||typeof renderMenu!=='function'||typeof api!=='function'||typeof report!=='function'||typeof collapse!=='function'||typeof el!=='function'||typeof icon!=='function'||typeof $!=='function'||typeof menu==='undefined'||typeof library!=='function'||typeof dashboard!=='function'||typeof startCampaign!=='function'){console.warn('interface.js: painel não encontrado');return}
 
 const fold=t=>String(t??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
 const frame=$('#frame'),pg=$('#pgGeneric'),collapseBtn=$('#collapse');
@@ -60,6 +60,120 @@ function decorate(){
       if(bare){if(!run){run=el('div','toolbar');c.before(run)}run.append(c)}else run=null}
   }finally{busy=false}}
 new MutationObserver(decorate).observe(pg,{childList:true});
+
+/* ---------- Galeria de modelos: cards com pré-visualização do layout ---------- */
+const THUMB_W=640;
+const cap1=s=>s.charAt(0).toUpperCase()+s.slice(1);
+function emailPreview(state){
+  const keep=S;
+  try{S={subject:'',pre:'',bg:'#FFFFFF',tpl:'blank',logoUrl:'',shell:true,blocks:[],...state};
+    if(!Array.isArray(S.blocks)||!S.blocks.every(b=>b&&TYPES[b.type]))S.blocks=[];
+    return emailHtml(true)}catch(_){return ''}finally{S=keep}}
+const scaleOf=(th,f)=>{const w=th.clientWidth;if(w)f.style.transform='scale('+(w/THUMB_W)+')'};
+const ro='ResizeObserver' in window?new ResizeObserver(es=>{for(const e of es){const f=e.target.querySelector('iframe');if(f)scaleOf(e.target,f)}}):null;
+const queue=[];let running=0;
+function pump(){while(running<2&&queue.length){running++;queue.shift()().finally(()=>{running--;pump()})}}
+const io='IntersectionObserver' in window?new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){io.unobserve(e.target);e.target._go&&e.target._go()}},{rootMargin:'240px'}):null;
+function thumb(html,label,loader){
+  const b=el('button','tthumb');b.type='button';b.setAttribute('aria-label',label);
+  const put=h=>{b.querySelector('.nop')?.remove();b.querySelector('iframe')?.remove();
+    const f=document.createElement('iframe');f.setAttribute('sandbox','');f.setAttribute('tabindex','-1');f.setAttribute('aria-hidden','true');f.setAttribute('referrerpolicy','no-referrer');f.title='';f.srcdoc=h;b.prepend(f);scaleOf(b,f)};
+  if(html)put(html);
+  else{const note=el('span','nop','Carregando pré-visualização…');b.append(note);
+    b._go=()=>{queue.push(async()=>{try{const h=await loader();if(h)put(h);else note.textContent='Sem pré-visualização'}catch(_){note.textContent='Sem pré-visualização'}});pump()};
+    io?io.observe(b):b._go()}
+  ro&&ro.observe(b);return b}
+function tcard({title,subs=[],th,badge,actions=[]}){
+  const c=el('article','tcard');if(badge)th.append(el('span','tbadge '+(badge[1]||''),badge[0]));c.append(th);
+  const m=el('div','tmeta');m.append(el('b',null,title));for(const s of subs)m.append(el('small',null,s||'\u00a0'));m.title=title;c.append(m);
+  if(actions.length){const a=el('div','tacts');for(const [label,fn,kind] of actions){const bt=action(label,fn,kind==='primary');if(kind==='danger')bt.classList.add('danger');a.append(bt)}c.append(a)}
+  return c}
+const ask=o=>window.AGMT_UI&&AGMT_UI.discard?AGMT_UI.discard(o):(confirm('Descartar '+o.what+'?')?(async()=>{await o.run();toast(o.msg||'Item descartado.');if(o.after)await o.after()})():false);
+const localDraftState=()=>{try{const o=JSON.parse(localStorage.getItem(KEY)||'null');return o&&Array.isArray(o.blocks)&&o.blocks.length&&o.blocks.every(b=>b&&TYPES[b.type])?o:null}catch(_){return null}};
+const dropLocal=()=>ask({what:'o rascunho deste navegador',detail:'Remove a cópia guardada neste navegador. Cópias no servidor não são afetadas.',run:async()=>{localStorage.removeItem(KEY)},after:()=>go(page),msg:'Rascunho local descartado.'});
+const campHtml=new Map();
+const campLoader=id=>()=>{if(!campHtml.has(id))campHtml.set(id,api('campaigns/'+id).then(d=>(d.template&&d.template.html)||'').catch(e=>{campHtml.delete(id);throw e}));return campHtml.get(id)};
+const savedItem=(x,kind,label)=>({title:x.name||x.subject||'Sem título',subs:[x.subject||'',x.updated?fmtDate(x.updated):''].filter(Boolean),html:x.html||'',x,kind,label,
+  del:()=>ask({what:label+' “'+(x.name||x.subject||'sem título')+'”',detail:'O arquivo é removido do servidor e não pode ser recuperado.',run:()=>api('workspace/'+kind+'/'+x.id,null,'DELETE'),after:()=>go(page),msg:cap1(label)+' descartado.'})});
+
+/* etapa 1 da campanha: tudo na página, sem modal */
+let pickQ='',pickSrv=null;
+function pickItems(){
+  const it=[];
+  for(const [k,v] of Object.entries(TEMPLATES)){if(k==='blank')continue;
+    it.push({cat:'agmt',title:v[0],subs:['Modelo AGMT'],html:emailPreview({tpl:k,blocks:v[1]()}),use:()=>startCampaign({tpl:k,blocks:v[1]()},false)})}
+  const ld=localDraftState();
+  if(ld)it.push({cat:'local',title:ld.subject||'Rascunho sem assunto',subs:[ld.blocks.length+' blocos · neste navegador'],html:emailPreview(ld),use:()=>startCampaign({...ld,logoUrl:''},false),del:dropLocal});
+  if(pickSrv){
+    for(const x of pickSrv.ts){const s=savedItem(x,'template','template');it.push({cat:'saved',...s,use:()=>openSavedHtml(x)})}
+    for(const x of pickSrv.ds){const s=savedItem(x,'draft','rascunho');it.push({cat:'drafts',...s,use:()=>openSavedHtml(x)})}}
+  return it}
+function importPanel(box){
+  box.replaceChildren(el('h2',null,'Importar HTML'),el('p','sub','O HTML é higienizado (scripts, formulários e eventos removidos), o CSS é aplicado inline e o conteúdo vira blocos editáveis.'));
+  const f=el('input','fld');f.type='file';f.accept='.html,.htm,text/html';f.setAttribute('aria-label','Arquivo HTML');
+  const ta=el('textarea','fld');ta.placeholder='Ou cole aqui o código HTML completo do e-mail…';ta.setAttribute('aria-label','Código HTML');
+  const lb=el('label','chk'),cb=el('input');cb.type='checkbox';lb.append(cb,document.createTextNode(' Adicionar logo e rodapé padrão AGMT (deixe desmarcado se o HTML já tem cabeçalho e rodapé)'));
+  const res=el('div');
+  f.onchange=async()=>{const x=f.files[0];if(!x)return;try{if(x.size>250000)throw Error('O arquivo tem mais de 250 KB.');ta.value=await readFileText(x)}catch(e){toast(e.message,true)}};
+  box.append(f,ta,lb,action('Analisar HTML',async()=>{const r=importHtml(ta.value,{shell:cb.checked});staged=r;stage(r,res)},true),res);
+  if(staged)stage(staged,res)}
+function renderPick(refetch=true){
+  const root=$('#pickRoot');if(!root)return;
+  const items=pickItems(),CATS=[['all','Todos os modelos'],['agmt','Modelos AGMT'],['saved','Templates salvos'],['drafts','Rascunhos no servidor'],['local','Rascunho do navegador'],['import','Importar HTML']];
+  if(!CATS.some(c=>c[0]===pickTab))pickTab='all';
+  const wrap=el('div','pick'),side=el('aside','pickside'),main=el('div','pickmain');
+  const q=el('input','fld');q.type='search';q.placeholder='Pesquisar modelos';q.setAttribute('aria-label','Pesquisar modelos');q.value=pickQ;q.autocomplete='off';
+  const cats=el('div','pickcats');cats.setAttribute('role','group');cats.setAttribute('aria-label','Categorias de modelos');
+  const grid=el('div','tplgrid');
+  const count=c=>c==='import'?'':String(c==='all'?items.length:items.filter(i=>i.cat===c).length);
+  for(const [c,l] of CATS){const b=el('button','pickcat');b.type='button';b.setAttribute('aria-pressed',String(pickTab===c));b.append(el('span',null,l));if(c!=='import')b.append(el('small',null,count(c)));b.onclick=()=>{pickTab=c;staged=c==='import'?staged:null;renderPick(false)};cats.append(b)}
+  side.append(q,cats);
+  const sb=el('div','startbar');sb.append(el('span',null,'Comece do zero e crie em uma tela em branco'),action('Começar do zero',async()=>{startCampaign({tpl:'blank',blocks:[]},false)},true));
+  const draw=()=>{grid.replaceChildren();const n=fold(pickQ.trim());
+    const list=items.filter(i=>(pickTab==='all'||i.cat===pickTab)&&(!n||fold(i.title+' '+(i.subs||[]).join(' ')).includes(n)));
+    if(!list.length){grid.replaceChildren(el('p','tempty',pickSrv||pickTab==='agmt'||pickTab==='local'?'Nenhum modelo encontrado.':'Carregando modelos salvos…'));return}
+    for(const i of list){const th=thumb(i.html,'Usar modelo '+i.title);th.onclick=()=>i.use();
+      const acts=[['Usar modelo',async()=>i.use(),'primary']];if(i.del)acts.push(['Descartar',async()=>i.del(),'danger']);
+      grid.append(tcard({title:i.title,subs:i.subs,th,actions:acts}))}};
+  q.oninput=()=>{pickQ=q.value;if(pickTab!=='import')draw()};
+  if(pickTab==='import'){const box=el('div','impbox');importPanel(box);main.append(box)}else{main.append(sb,grid);draw()}
+  wrap.append(side,main);root.replaceChildren(wrap);
+  if(refetch)Promise.all([api('workspace/template'),api('workspace/draft')]).then(([ts,ds])=>{const nv={ts,ds},same=pickSrv&&JSON.stringify(pickSrv)===JSON.stringify(nv);pickSrv=nv;if(!same&&!$('#pgPick').hidden)renderPick(false)}).catch(()=>{if(!pickSrv){pickSrv={ts:[],ds:[]};if(!$('#pgPick').hidden)renderPick(false)}})}
+window.renderPick=renderPick;
+
+/* Templates e rascunhos: grade de cards com pré-visualização */
+function section(title,sub,cards,extra){
+  const s=el('section','tsec'),hd=el('header'),t=el('div');t.append(el('h2',null,title));if(sub)t.append(el('p',null,sub));hd.append(t);if(extra)hd.append(extra);s.append(hd);
+  const g=el('div','tplgrid');if(cards.length)g.append(...cards);else g.append(el('p','tempty','Nenhum item.'));s.append(g);return s}
+const bulkBtn=(rows,kind,plural)=>{if(rows.length<2)return null;const b=action('Descartar todos ('+rows.length+')',async()=>ask({what:'todos os '+plural,detail:'Serão removidos '+rows.length+' itens do servidor. Esta ação não pode ser desfeita.',run:async()=>{for(const x of rows)await api('workspace/'+kind+'/'+x.id,null,'DELETE')},after:()=>go(page),msg:rows.length+' '+plural+' descartados.'}));b.classList.add('danger');return b};
+library=async function(p,run){
+  const [ts,ds]=await Promise.all([api('workspace/template'),api('workspace/draft')]);if(run!==pageRun)return;
+  p.replaceChildren(el('h1',null,'Templates e rascunhos'));
+  const agmt=Object.entries(TEMPLATES).map(([k,v])=>{const th=thumb(emailPreview({tpl:k,blocks:v[1]()}),'Usar modelo '+v[0]),use=()=>startCampaign({tpl:k,blocks:v[1]()},true);th.onclick=use;return tcard({title:v[0],subs:['Modelo do editor'],th,actions:[['Usar modelo',async()=>use(),'primary']]})});
+  p.append(section('Modelos do editor','Fornecidos pela plataforma; abrem no construtor de blocos e não podem ser descartados.',agmt));
+  const ld=localDraftState();
+  p.append(section('Rascunho deste navegador','Guardado só neste navegador, enquanto você edita.',ld?[(()=>{const th=thumb(emailPreview(ld),'Abrir rascunho local'),use=()=>startCampaign({...ld,logoUrl:''},false);th.onclick=use;return tcard({title:ld.subject||'Rascunho sem assunto',subs:[ld.blocks.length+' blocos'],th,actions:[['Abrir no editor',async()=>use(),'primary'],['Descartar',async()=>dropLocal(),'danger']]})})()]:[]));
+  for(const [title,sub,rows,kind,label,plural] of [['Templates salvos no servidor','Reutilizáveis em novas campanhas.',ts,'template','template','templates'],['Rascunhos no servidor','Cópias salvas com "Salvar rascunho".',ds,'draft','rascunho','rascunhos']]){
+    const cards=rows.map(x=>{const s=savedItem(x,kind,label),th=thumb(s.html,'Abrir '+s.title+' no editor');th.onclick=()=>openSavedHtml(x);
+      return tcard({title:s.title,subs:s.subs,th,actions:[['Abrir no editor',async()=>openSavedHtml(x),'primary'],['Baixar HTML',async()=>downloadHtml(x.html||'',(x.name||'modelo')+'.html')],['Descartar',async()=>s.del(),'danger']]})});
+    p.append(section(title,sub,cards,bulkBtn(rows,kind,plural)))}};
+
+/* Últimas campanhas (Painel e Análises): cards com pré-visualização da mensagem enviada */
+const DONE=['completed','cancelled'];
+const dash1=dashboard;
+dashboard=async function(p,run){
+  await dash1(p,run);if(run!==pageRun)return;
+  const g=p.querySelector(':scope > .cards');if(!g)return;
+  let rows;try{rows=await api('campaigns')}catch(_){return}if(run!==pageRun)return;
+  const vis=rows.filter(x=>all||x.counts?.accepted),grid=el('div','tplgrid');
+  const tone={completed:'ok',running:'ok',scheduled:'warn',paused:'warn',needs_review:'warn',cancelled:'off'};
+  for(const r of vis){
+    const th=thumb('', 'Abrir relatório de '+(r.name||'campanha'),campLoader(r.id));th.onclick=()=>report(r.id);
+    const acts=[['Ver relatório',async()=>report(r.id),'primary']];
+    if(DONE.includes(r.status))acts.push(['Descartar',async()=>ask({what:'campanha “'+(r.name||'sem nome')+'”',detail:'Remove o relatório e o CSV desta campanha. Os limites diários continuam contando as tentativas já feitas.',run:()=>api('campaigns/'+r.id,null,'DELETE'),after:()=>go(page),msg:'Campanha descartada.'}),'danger']);
+    grid.append(tcard({title:r.name||'Sem nome',subs:[r.subject||'',fmtDate(r.scheduled_at||r.finished||r.created)+' · '+(r.counts?.accepted||0)+' aceitos SMTP'],th,badge:[st(r.status),tone[r.status]||''],actions:acts}))}
+  if(!vis.length){g.replaceChildren(card('Nenhuma campanha nesta visão','Use "Mostrar todas" para ver agendamentos e pendências.'));return}
+  g.replaceWith(grid)};
 
 /* busca global: página, campanha, template e contato */
 const srch=$('#search');
